@@ -143,6 +143,11 @@ fn main() {
     }
     let mut paths = Vec::new();
     let mut qrc = String::from("<RCC><qresource prefix=\"/\">\n");
+    let style = std::path::absolute("assets/qtquickcontrols2.conf").unwrap();
+    qrc += &format!(
+        "<file alias=\"qtquickcontrols2.conf\">{}</file>\n",
+        style.to_str().unwrap().replace('\\', "/").replace('&', "&amp;").replace('<', "&lt;")
+    );
     let mut cache = String::new();
     for dir in [
         "qml/views",
