@@ -54,11 +54,13 @@ def fetch(url, folder):
 
 
 def unpack(path, dest):
-    # The tar of macOS and Windows is libarchive, which reads 7z as well.
-    system = os.path.join(os.environ.get("SystemRoot", ""), "System32", "tar.exe")
-    tar = system if os.name == "nt" else shutil.which("bsdtar") or (
-        "/usr/bin/tar" if sys.platform == "darwin" else None)
-    command = [tar, "-xf", path, "-C", dest] if tar else ["7z", "x", "-y", "-bso0", "-bsp0", f"-o{dest}", path]
+    # The tar of macOS is libarchive, which reads 7z as well. That of Windows
+    # was built without what these archives need.
+    seven = shutil.which("7z") or shutil.which("7zz")
+    tar = shutil.which("bsdtar") or ("/usr/bin/tar" if sys.platform == "darwin" else None)
+    if not seven and not tar:
+        raise SystemExit("Install 7-Zip to unpack Qt")
+    command = [seven, "x", "-y", "-bso0", "-bsp0", f"-o{dest}", path] if seven else [tar, "-xf", path, "-C", dest]
     subprocess.run(command, check=True)
 
 

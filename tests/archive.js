@@ -2,6 +2,8 @@
 const tab = arquivos.aba, menu = janela.contextMenu, dialog = janela.archiveDialog
 const root = tab.caminho
 if (!root.endsWith("/fyzen-archive-fixture")) throw Error("Use archive.sh in an isolated home")
+// The tar of Windows was not always built with xz.
+const best = arquivos.compactadores.tarxz ? "tarxz" : "targz", bundle = "Bundle.tar." + best.slice(3)
 function check(value, reason) { if (!value) throw Error(reason) }
 function guarded(fn) {
     try { fn() } catch (e) { console.error("ARCHIVE_FAILED", String(e), e.stack); Qt.exit(1) }
@@ -33,11 +35,11 @@ function createArchive() {
     dialog.outputName = "../escape"
     check(!dialog.valid, "invalid name")
     dialog.outputName = "Bundle"
-    dialog.format = "tarxz"
+    dialog.format = best
     dialog.level = "fast"
-    check(dialog.output === root + "/Bundle.tar.xz", "format extension")
+    check(dialog.output === root + "/" + bundle, "format extension")
     dialog.apply()
-    settled("Bundle.tar.xz", preview)
+    settled(bundle, preview)
 }
 function preview() {
     item("sample.txt.zip", "preview")
@@ -56,7 +58,7 @@ function inspect() {
     settled("sample (2).txt", named)
 }
 function named() {
-    item("Bundle.tar.xz", "extractNamed")
+    item(bundle, "extractNamed")
     settled("Bundle", chosen)
 }
 function chosen() {
@@ -70,7 +72,7 @@ function chosen() {
 }
 function finish() {
     check(arquivos.operacoes.every(row => row.estado === "ok"), "operation failed")
-    const i = tab.indiceDe(root + "/Bundle.tar.xz")
+    const i = tab.indiceDe(root + "/" + bundle)
     janela.ativar(i)
     check(dialog.aberto && dialog.viewing, "double-click archive")
     waitFor(() => !dialog.previewJob, () => {

@@ -260,6 +260,8 @@ fn arrange(rows: &mut [Value], opts: &Value) {
 
 fn scan(path: &str, opts: &Value) -> Result<Value, String> {
     let mut rows = match path {
+        #[cfg(target_os = "macos")]
+        TRASH if crate::ops::trash_denied() => return Err(tr("erro.lixeiraFechada").into()),
         TRASH => crate::ops::trash_items(),
         RECENT => crate::desktop::recent(200)
             .into_iter()

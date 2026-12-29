@@ -35,13 +35,13 @@ jobs:
           path: qt
           key: qt-${{ env.QT_VERSION }}-${{ runner.os }}-${{ hashFiles('packaging/get-qt.py') }}
       - if: steps.qt.outputs.cache-hit != 'true'
-        run: python3 packaging/get-qt.py qt --version "$QT_VERSION" || python packaging/get-qt.py qt --version "$QT_VERSION"
+        run: python3 packaging/get-qt.py qt --version "$QT_VERSION"
       - uses: Swatinem/rust-cache@v2
       - name: Libraries for building
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgl-dev libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libglib2.0-0 p7zip-full zstd
+          sudo apt-get install -y --no-install-recommends libgl-dev libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libglib2.0-0 libarchive-tools zstd
       - name: Say where Qt is
         run: |
           dir=$(python3 -c "import os; print(os.path.abspath('qt').replace(os.sep, '/'))")

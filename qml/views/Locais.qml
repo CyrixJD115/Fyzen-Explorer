@@ -135,7 +135,7 @@ Item {
                                 textFormat: Text.PlainText
                                 visible: it.ehDisp
                                 x: 30; y: 19; width: parent.width - 36; elide: Text.ElideRight
-                                text: it.montado ? Ds.t("local.livre", { v: it.modelData.livreTexto }) + " · " + it.modelData.sistema : Ds.t("local.naoMontado")
+                                text: it.montado ? [it.modelData.livreTexto ? Ds.t("local.livre", { v: it.modelData.livreTexto }) : "", it.modelData.sistema].filter(Boolean).join(" · ") : Ds.t("local.naoMontado")
                                 font.family: Tema.fMono; font.pixelSize: 11; color: Tema.texto2
                             }
                             BarraSegmentada {

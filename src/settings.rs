@@ -32,6 +32,7 @@ fn read(path: &Path) -> Value {
 pub fn preferences() -> Value {
     read(&config().join("preferences.json"))
 }
+#[cfg(target_os = "linux")]
 /// The terminal chosen for the whole desktop in Den, with its arguments.
 pub fn desktop_terminal() -> String {
     let den = read(&base().join("furarchy/hypr-shell.json"));

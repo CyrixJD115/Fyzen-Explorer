@@ -5,10 +5,8 @@ use std::{
     io,
     os::unix::{
         fs::{FileExt, MetadataExt, OpenOptionsExt},
-        process::CommandExt,
     },
     path::Path,
-    process::Command,
 };
 
 use nix::unistd::{Gid, Group, Uid, User};
@@ -89,8 +87,10 @@ pub fn symlink(target: &Path, link: &Path) -> io::Result<()> {
     std::os::unix::fs::symlink(target, link)
 }
 
+#[cfg(target_os = "linux")]
 /// Start something that outlives this window.
-pub fn detach(cmd: &mut Command) -> &mut Command {
+pub fn detach(cmd: &mut std::process::Command) -> &mut std::process::Command {
+    use std::os::unix::process::CommandExt;
     cmd.process_group(0)
 }
 

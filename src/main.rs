@@ -1,4 +1,5 @@
-//! Fyzen Explorer for Linux. Rust owns file operations, scans and desktop integration.
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+//! Fyzen Explorer. Rust owns file operations, scans and desktop integration.
 //! Qt hosts the embedded CyberKDE views and dispatches their commands here.
 mod admin;
 mod browser;
@@ -252,7 +253,20 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Option<Value>, Stri
 
     Ok(Some(opts))
 }
+/// Started from a terminal of Windows, say there what there is to say. A program
+/// with windows has no output of its own.
+fn use_terminal() {
+    #[cfg(windows)]
+    // SAFETY: this only connects standard streams that are not connected yet.
+    unsafe {
+        use windows::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
+        let _ = AttachConsole(ATTACH_PARENT_PROCESS);
+    }
+}
 fn main() -> ExitCode {
+    if env::args_os().len() > 1 {
+        use_terminal();
+    }
     let args = env::args_os()
         .skip(1)
         .map(|s| s.into_string())

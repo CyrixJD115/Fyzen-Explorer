@@ -217,6 +217,7 @@ pub fn brief(path: &str) -> String {
     }
 }
 
+#[cfg(any(unix, test))]
 pub fn permissions(mode: u32) -> String {
     let mut out = String::with_capacity(9);
     for (shift, special, flag) in [(6, 0o4000, 's'), (3, 0o2000, 's'), (0, 0o1000, 't')] {

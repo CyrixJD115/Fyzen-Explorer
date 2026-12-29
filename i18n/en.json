@@ -79,6 +79,7 @@
  "erro.ficha": "Confirmation expired. Ask again.",
  "erro.grupo": "Invalid group, or not one of yours.",
  "erro.jaExiste": "An item named “{nome}” already exists.",
+"erro.lixeiraFechada": "macOS keeps the trash closed to programs. Let Fyzen Explorer in under System Settings, Privacy & Security, Full Disk Access.",
  "erro.link": "Windows only lets administrators link to a file. Turn on Developer Mode in Settings to allow it.",
  "erro.lote.existe": "an item with the new name already exists",
  "erro.lote.invalido": "invalid name",

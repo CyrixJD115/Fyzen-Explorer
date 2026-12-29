@@ -35,6 +35,8 @@ pub use archive::compactadores;
 pub use metadata::groups;
 pub use owner::describe;
 use trash::Trash;
+#[cfg(target_os = "macos")]
+pub use trash::trash_denied;
 pub use trash::{trash_count, trash_dirs, trash_items};
 
 fn strval(v: &Value) -> &str {

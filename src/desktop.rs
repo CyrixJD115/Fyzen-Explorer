@@ -51,6 +51,7 @@ fn search_paths(first: PathBuf, env_name: &str, fallback: &str) -> Vec<PathBuf> 
 fn data_dirs() -> Vec<PathBuf> {
     search_paths(data(), "XDG_DATA_DIRS", "/usr/local/share:/usr/share")
 }
+#[cfg(not(target_os = "macos"))]
 fn exists(program: &str) -> bool {
     let executable = |p: &Path| p.metadata().is_ok_and(|m| sys::executable(p, &m));
     if program.contains(['/', '\\']) {

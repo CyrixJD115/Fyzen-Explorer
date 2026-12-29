@@ -110,8 +110,9 @@ fn main() {
         build.flag(format!("-F{}", qt.libs.display()));
     } else {
         println!("cargo:rustc-link-search=native={}", qt.libs.display());
-        build.include(&qt.headers);
     }
+    // Those without a library of their own are here on macOS as well.
+    build.include(&qt.headers);
     let mut links = vec![];
     for module in modules {
         if mac {
