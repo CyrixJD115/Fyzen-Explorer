@@ -576,7 +576,7 @@ Item {
         refreshIcons()
         refreshPlaces()
         for (const path of theme.watch) Native.watch(path)
-        if (opcoes.portal) { initialized = true; return }
+        if (opcoes.portal || opcoes.setup) { initialized = true; return }
         novaAba(opcoes.home)
         receive(opcoes.paths, false, true, opcoes.select)
         // Main.qml connects the properties dialog after this controller loads.

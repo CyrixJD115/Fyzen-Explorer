@@ -406,7 +406,8 @@ public:
     }
     controller->setParent(&engine);
     ctx->setContextProperty("arquivos", controller);
-    engine.load(QUrl(prefix + (request ? "Picker.qml" : "Main.qml")));
+    engine.load(QUrl(prefix + (request ? "Picker.qml"
+                                       : options.contains("setup") ? "Setup.qml" : "Main.qml")));
     if (engine.rootObjects().isEmpty())
       return nullptr;
     return qobject_cast<QQuickWindow *>(engine.rootObjects().first());

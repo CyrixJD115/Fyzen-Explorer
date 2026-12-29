@@ -946,7 +946,9 @@ fn what_is_refused_can_be_done_over() {
 #[cfg(unix)]
 #[test]
 fn ownership_of_own_files_opens_them_and_undoes() {
-    let (d, mut ops) = fixture();
+    let (_other, mut ops) = fixture();
+    // A Mac keeps temporary files among those of the system.
+    let d = if cfg!(target_os = "macos") { tempfile::tempdir_in(sys::home()).unwrap() } else { sys::scratch() };
     let dir = d.path().join("dir");
     fs::create_dir(&dir).unwrap();
     let (file, tool) = (dir.join("file"), dir.join("tool"));

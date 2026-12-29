@@ -79,7 +79,7 @@
  "erro.ficha": "Confirmation expired. Ask again.",
  "erro.grupo": "Invalid group, or not one of yours.",
  "erro.jaExiste": "An item named “{nome}” already exists.",
-"erro.lixeiraFechada": "macOS keeps the trash closed to programs. Let Fyzen Explorer in under System Settings, Privacy & Security, Full Disk Access.",
+ "erro.lixeiraFechada": "macOS keeps the trash closed to programs. Let Fyzen Explorer in under System Settings, Privacy & Security, Full Disk Access.",
  "erro.link": "Windows only lets administrators link to a file. Turn on Developer Mode in Settings to allow it.",
  "erro.lote.existe": "an item with the new name already exists",
  "erro.lote.invalido": "invalid name",
@@ -155,5 +155,10 @@
  "secao.ontem": "Yesterday",
  "secao.pequeno": "Small (< 1 MiB)",
  "secao.semana": "This week",
- "secao.vazio": "Empty"
+ "secao.vazio": "Empty",
+ "setup.semPermissao": "Your account may not write there. Choose another folder.",
+ "setup.semEspaco": "There is not enough space there.",
+ "setup.ocupada": "Another program's files are in that folder.",
+ "setup.naoInstalada": "Fyzen Explorer is not installed for this account.",
+ "setup.lixo": "Drag Fyzen Explorer from Applications to the trash to remove it."
 }

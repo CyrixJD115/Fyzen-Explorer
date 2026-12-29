@@ -96,7 +96,9 @@ impl Trash {
                 std::os::unix::fs::lchown(&bin, Some(uid), Some(gid))?
             }
         }
-        if bin.metadata()?.dev() != dev {
+        // A link could lead what is thrown away to anywhere.
+        let there = bin.symlink_metadata()?;
+        if !there.is_dir() || there.dev() != dev {
             return Err(no_trash());
         }
         let mut dst = bin.join(name(path));

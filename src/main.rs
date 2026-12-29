@@ -8,6 +8,8 @@ mod items;
 mod ops;
 mod qt;
 mod settings;
+#[cfg(any(windows, target_os = "macos"))]
+mod setup;
 mod sys;
 
 use qt::{cancelled, image_size, mime, partial};
@@ -29,6 +31,10 @@ fn call(method: &str, args: &Value) -> Result<Value, String> {
     reply.map(sys::outgoing)
 }
 fn local(method: &str, args: &Value) -> Result<Value, String> {
+    #[cfg(any(windows, target_os = "macos"))]
+    if let Some(reply) = setup::call(method, args) {
+        return reply;
+    }
     if let Some(reply) = browser::call(method, args) {
         return reply;
     }
@@ -162,6 +168,10 @@ Usage: fyzen-explorer [OPTIONS] [--] [PATH | file://URI ...]
   --capture FILE.png         Save a screenshot and exit (independent window)
   --wait MS                  Capture delay (default 2500)
   --script FILE              Run a trusted local QML test script after 1200 ms
+  --setup install|remove     Put Fyzen on this computer, or take it off (not Linux)
+      --quiet                Without a window. With install, these choose more:
+      --folder PATH          Where to
+      --desktop --menu       An icon on the desktop, an entry in the menu of folders
   -V, --version              Print the application version
   -h, --help                 Print this help";
 
@@ -187,6 +197,19 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Option<Value>, Stri
             "--hyprland-service" => opts["hyprlandService"] = json!(true),
             "--portal" => opts["portal"] = json!(true),
             "--select" => opts["select"] = json!(true),
+            #[cfg(any(windows, target_os = "macos"))]
+            "--setup" => {
+                let what = value()?;
+                if !matches!(&what[..], "install" | "remove") {
+                    return Err(format!("Unknown setup {what}"));
+                }
+                opts["setup"] = json!(what);
+                opts["standalone"] = json!(true);
+            }
+            "--quiet" => opts["quiet"] = json!(true),
+            "--folder" => opts["pasta"] = json!(value()?),
+            "--desktop" => opts["area"] = json!(true),
+            "--menu" => opts["menu"] = json!(true),
             "--properties" => {
                 opts["select"] = json!(true);
                 opts["properties"] = json!(true);
@@ -250,6 +273,11 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Option<Value>, Stri
     opts["sistema"] = json!(sys::NAME);
     opts["config"] = json!(sys::slashes(&settings::config().to_string_lossy()));
     opts["captura"] = json!(opts["capture"] != "");
+    #[cfg(target_os = "macos")]
+    if paths.is_empty() && opts["standalone"] != true && setup::offered() && env::var_os("FYZEN_JUST_OPEN").is_none() {
+        opts["setup"] = json!("install");
+        opts["standalone"] = json!(true);
+    }
 
     Ok(Some(opts))
 }
@@ -281,6 +309,19 @@ fn main() -> ExitCode {
         .and_then(|a| options(a.into_iter()));
     match result {
         Ok(None) => ExitCode::SUCCESS,
+        #[cfg(any(windows, target_os = "macos"))]
+        Ok(Some(opts)) if opts["setup"].is_string() && opts["quiet"] == true => {
+            match setup::quietly(opts["setup"].as_str().unwrap_or_default(), &opts) {
+                Ok(text) => {
+                    println!("{text}");
+                    ExitCode::SUCCESS
+                }
+                Err(text) => {
+                    eprintln!("fyzen-explorer: {text}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Ok(Some(opts)) => ExitCode::from(qt::launch(&opts.to_string()) as u8),
         Err(err) => {
             eprintln!("fyzen-explorer: {err}\n{HELP}");

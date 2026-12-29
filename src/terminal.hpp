@@ -11,6 +11,8 @@
 #include <deque>
 #include <memory>
 #include <vector>
+// The headers of Windows make this word mean "char".
+#undef small
 #include <vterm.h>
 
 // A single terminal session. The shell owns the controlling TTY and libvterm
