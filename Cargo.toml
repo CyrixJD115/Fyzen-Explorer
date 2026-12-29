@@ -30,3 +30,7 @@ cxx = "1"
 cxx-build = "1"
 cc = { version = "1", features = ["parallel"] }
 pkg-config = "0.3"
+
+[profile.release]
+lto = "thin"
+strip = true
