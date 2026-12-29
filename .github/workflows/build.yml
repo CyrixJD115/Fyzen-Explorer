@@ -53,7 +53,7 @@ jobs:
             zlib1g-dev libbz2-dev liblzma-dev libzstd-dev \
             libxcb-cursor0 libxcb-icccm4 libxcb-util1 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xkb1 \
             libxkbcommon-x11-0 libva2 libva-drm2 libpulse0
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         id: tar
         if: runner.os != 'macOS'
         with:
@@ -61,16 +61,22 @@ jobs:
           key: tar-${{ matrix.os }}-${{ hashFiles('packaging/build-tar.py') }}
       - if: runner.os != 'macOS' && steps.tar.outputs.cache-hit != 'true'
         run: python3 packaging/build-tar.py tar
+      # Right away, since it takes long and does not depend on what follows.
+      - uses: actions/cache/save@v6
+        if: runner.os != 'macOS' && steps.tar.outputs.cache-hit != 'true'
+        with:
+          path: tar
+          key: tar-${{ matrix.os }}-${{ hashFiles('packaging/build-tar.py') }}
       - name: Say where Qt is
         run: |
           dir=$(python3 -c "import os; print(os.path.abspath('qt').replace(os.sep, '/'))")
           echo "FYZEN_QT=$dir" >> "$GITHUB_ENV"
           echo "FYZEN_VENDORED=1" >> "$GITHUB_ENV"
           if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$dir/bin" >> "$GITHUB_PATH"; fi
-          for folder in target/debug/deps target/release; do
-            mkdir -p $folder
-            if [ -d tar ]; then cp tar/bsdtar* $folder/; fi
-          done
+          if [ -d tar ]; then
+            mkdir -p target/release; cp tar/bsdtar* target/release/
+            python3 -c "import glob, os; print('FYZEN_BSDTAR=' + os.path.abspath(glob.glob('tar/bsdtar*')[0]))" >> "$GITHUB_ENV"
+          fi
       - run: cargo test --locked
       - run: cargo build --release --locked
       - name: Drive the window

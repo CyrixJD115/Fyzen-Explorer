@@ -12,6 +12,10 @@ use worker::Worker;
 /// Releases carry one of their own. macOS and Windows bring bsdtar along, but
 /// that of Windows cannot handle every name.
 pub(super) fn bsdtar() -> PathBuf {
+    #[cfg(test)]
+    if let Some(named) = std::env::var_os("FYZEN_BSDTAR") {
+        return named.into();
+    }
     let own = std::env::current_exe().map(|p| p.with_file_name(if cfg!(windows) { "bsdtar.exe" } else { "bsdtar" }));
     if let Ok(own) = own
         && own.is_file()

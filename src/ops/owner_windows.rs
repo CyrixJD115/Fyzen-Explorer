@@ -354,6 +354,7 @@ mod tests {
         assert!(owner_of(&path).is_some());
         restore(&path, &Stamp::of(&path).unwrap(), &was).unwrap();
         let file = open_as(&path, READ_CONTROL.0).unwrap();
-        assert_eq!(before(&file).unwrap().0, was.0);
+        // Windows notes that it has worked out what comes from the folder.
+        assert_eq!(before(&file).unwrap().0.replace("D:AI", "D:"), was.0.replace("D:AI", "D:"));
     }
 }
