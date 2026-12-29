@@ -292,6 +292,11 @@ pub(super) fn run(w: &mut Worker, j: &Job) -> io::Result<()> {
         let (suffix, switch, module) =
             format(strval(&j.args[2])).ok_or_else(|| err("Unknown format"))?;
         cmd.arg(switch);
+        let mut options = Vec::new();
+        if cfg!(windows) && module == "zip" {
+            // Otherwise names are written in the old alphabet of DOS.
+            options.push("zip:hdrcharset=UTF-8".to_owned());
+        }
         if !module.is_empty() {
             let level = match strval(&j.args[3]) {
                 "" | "normal" => None,
@@ -300,9 +305,11 @@ pub(super) fn run(w: &mut Worker, j: &Job) -> io::Result<()> {
                 _ => return Err(err("Unknown compression level")),
             };
             if let Some(l) = level {
-                cmd.arg("--options")
-                    .arg(format!("{module}:compression-level={l}"));
+                options.push(format!("{module}:compression-level={l}"));
             }
+        }
+        if !options.is_empty() {
+            cmd.arg("--options").arg(options.join(","));
         }
         if target.as_os_str().is_empty() {
             let base = if j.paths.len() == 1 {

@@ -2,7 +2,7 @@
 <h1 align="center">Fyzen Explorer</h1>
 <p align="center">A holographic file manager for Linux, macOS and Windows.</p>
 
-![A folder in Stacks](docs/images/stacks.png)
+![A folder as a hall of racks](docs/images/racks.webp)
 
 Folders as stacks of what is in them, a list, a grid, or a hall of server racks to
 fly through. New files are written onto the screen while they are copied, and
@@ -53,9 +53,9 @@ If you would rather not, [build it yourself](docs/BUILDING.md).
 Stacks, List, Grid and Racks. **Space** previews, **F3** splits the view, **F4** opens
 the terminal, and **F1** shows and changes all shortcuts.
 
-| Racks | List |
+| Stacks | List |
 | --- | --- |
-| ![A folder as a hall of racks](docs/images/racks.png) | ![A folder as a list](docs/images/list.png) |
+| ![A folder in Stacks](docs/images/stacks.webp) | ![A folder as a list](docs/images/list.webp) |
 
 ```sh
 fyzen-explorer ~/Downloads ~/Pictures       # a tab for each

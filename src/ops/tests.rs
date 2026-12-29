@@ -717,12 +717,22 @@ fn unsafe_archive_paths_do_not_escape_staging() {
     let (d, mut ops) = fixture();
     let p = d.path().join("unsafe.tar");
     fs::write(d.path().join("file"), "payload").unwrap();
-    let result = std::process::Command::new(archive::bsdtar())
-        .current_dir(d.path())
-        .args(["-cf", "unsafe.tar", "-s", "|file|../outside|", "file"])
-        .status()
-        .unwrap();
-    assert!(result.success());
+    // By hand, since no decent program writes such a name.
+    let mut header = [0u8; 512];
+    let mut put = |at: usize, text: &str| header[at..at + text.len()].copy_from_slice(text.as_bytes());
+    put(0, "../outside");
+    put(100, "0000644");
+    put(124, "00000000007");
+    put(136, "00000000000");
+    put(148, "        0");
+    put(257, "ustar\x0000");
+    let sum: u32 = header.iter().map(|b| u32::from(*b)).sum();
+    header[148..156].copy_from_slice(format!("{sum:06o}\0 ").as_bytes());
+    let mut archive = header.to_vec();
+    archive.extend(b"payload");
+    archive.resize(512 * 4, 0);
+    fs::write(&p, archive).unwrap();
+    assert_eq!(archive::contents(&p).unwrap()["entries"][0]["path"], "../outside");
     call(&mut ops, "extrair", json!([p, ""]));
     complete(&mut ops, "erro");
     assert!(!d.path().join("outside").exists());
