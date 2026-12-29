@@ -40,6 +40,10 @@ Window {
                                         || browserPrefs.aberto || iconChooser.aberto
                                         || disco.aberto || entrada.aberto || lote.aberto || propVarias.aberto || apps.aberto || atalhosTela.aberto
                                         || acesso.aberto || posse.aberto
+    // On macOS and Windows the title bar of the system takes the theme's colours.
+    readonly property list<color> chrome: [Tema.base, Tema.texto, Tema.destaque]
+    function dress() { if (Ds.mac || Ds.windows) Native.frame(janela, chrome[0], chrome[1], chrome[2]) }
+    onChromeChanged: dress()
     function passarVarredura() { varredura.passar() }
     function replayReveal() { conteudo.play() }
     property alias contextMenu: menu
@@ -86,7 +90,7 @@ Window {
     }
     function openTerminal(path) {
         terminalOpen = true
-        const directory = path && path.startsWith("/") ? path : workingDirectory
+        const directory = Ds.absoluto(path) && !(Ds.windows && path === "/") ? path : workingDirectory
         terminal.openAt(directory)
         Qt.callLater(terminal.focusTerminal)
     }
@@ -108,7 +112,7 @@ Window {
 
     Settings {
         id: prefsUi
-        location: StandardPaths.writableLocation(StandardPaths.GenericConfigLocation) + "/furarchy/fyzen-explorer/interface.ini"
+        location: Ds.urlDe(opcoes.config + "/interface.ini")
         category: "stacks"
         property bool groupTypes: false
         property int terminalHeight: 268
@@ -138,7 +142,7 @@ Window {
         t.triggered.connect(() => { f(); t.destroy() })
         t.start()
     }
-    onRoteiroJsChanged: if (roteiroJs) { try { (new Function("janela", "arquivos", roteiroJs))(janela, arquivos) } catch (e) { console.error("Test script failed", e); Qt.exit(1) } }
+    onRoteiroJsChanged: if (roteiroJs) { try { (new Function("janela", "arquivos", "opcoes", "Native", roteiroJs))(janela, arquivos, opcoes, Native) } catch (e) { console.error("Test script failed", e); Qt.exit(1) } }
 
     Binding { target: Tema; property: "efeitos"; value: janela.contentItem.GraphicsInfo.api !== GraphicsInfo.Software }
 
@@ -146,6 +150,7 @@ Window {
     Binding { target: Txt; property: "textos"; value: ({ "comum.off": "OFF", "comum.on": "ON" }) }
     Component.onCompleted: {
         Ds.janela = janela
+        dress()
         if (logGaveta) logVisivel = false
         focarArea()
         if (opcoes.settings) Qt.callLater(openSettings)
@@ -223,7 +228,7 @@ Window {
     property var _criados: null
     function selecionarCriados(l) {
         if (!aba) return
-        const daqui = l.filter(c => c.substring(0, c.lastIndexOf("/")) === aba.caminho)
+        const daqui = l.filter(c => Ds.paiDe(c) === aba.caminho)
         if (!daqui.length) { _antes = null; return }
         _criados = daqui; _antes = null
         if (!_selecionarCriadosJa()) _esperandoNovos = true
@@ -422,7 +427,7 @@ Window {
         if (l.length) arquivos.lixeira(l)
     }
 
-    function at(acao) { return (arquivos.atalhos || {})[acao] || "" }
+    function at(acao) { return Ds.tecla((arquivos.atalhos || {})[acao]) }
     function itemDesfazer() {
         const d = arquivos.desfazerInfo || {}
         return { key: "undo", texto: d.pode ? d.texto + (d.efeito ? " — " + d.efeito : "") : Ds.t("desf.rotulo"), atalho: at("desfazer"), desabilitado: !d.pode, acao: () => desfazer() }
@@ -505,7 +510,7 @@ Window {
                            { key: "extractTo", texto: Ds.t("archive.choose"), acao: () => archive.extractTo(selection) })
                 }
             }
-            if (s.some(c => !aba.item(aba.indiceDe(c)).ehPasta)) m.push({ key: "email", texto: Ds.t("menu.email"), acao: () => arquivos.enviarEmail(s) })
+            if (!Ds.windows && s.some(c => !aba.item(aba.indiceDe(c)).ehPasta)) m.push({ key: "email", texto: Ds.t("menu.email"), acao: () => arquivos.enviarEmail(s) })
             m = m.concat(itensServicos(s))
             m.push({ sep: true }, itemDesfazer())
             if (it.ehPasta && !varios) m.push({ key: "addPlace", texto: Ds.t("menu.addLocal"), acao: () => arquivos.adicionarLocal(it.caminho) })
@@ -537,7 +542,8 @@ Window {
     function menuLocal(l, secao, ponto) {
         let m = []
         if (secao === "dispositivos") {
-            if (l.montado) m.push({ texto: Ds.t("menu.desmontar"), acao: () => arquivos.desmontar(l.dispositivo) })
+            if (Ds.windows) { /* Its drives come and go with their disk. */ }
+            else if (l.montado) m.push({ texto: Ds.t("menu.desmontar"), acao: () => arquivos.desmontar(l.dispositivo) })
             else m.push({ texto: Ds.t("menu.montar"), acao: () => arquivos.montar(l.dispositivo) })
             if (l.removivel) m.push({ texto: Ds.t("disco.ejetar"), acao: () => { const f = arquivos.prepararEjetar(l.dispositivo); if (f && f.ficha) disco.pedir("ejetar", f) } })
         }

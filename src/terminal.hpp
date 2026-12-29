@@ -1,11 +1,15 @@
 #pragma once
 #include <QColor>
 #include <QFont>
+#include <QtGlobal>
+#ifndef Q_OS_WIN
 #include <QProcess>
-#include <QQuickPaintedItem>
 #include <QSocketNotifier>
+#endif
+#include <QQuickPaintedItem>
 #include <QTimer>
 #include <deque>
+#include <memory>
 #include <vector>
 #include <vterm.h>
 
@@ -33,7 +37,7 @@ public:
   explicit Terminal(QQuickItem *parent = nullptr);
   ~Terminal() override;
   void paint(QPainter *) override;
-  bool running() const { return shell.state() != QProcess::NotRunning; }
+  bool running() const;
   bool busy() const { return hasJob; }
   QString directory() const { return cwd; }
   QString status() const { return message; }
@@ -82,11 +86,21 @@ private:
   using Row = std::vector<Cell>;
   VTerm *vt = nullptr;
   VTermScreen *screen = nullptr;
-  QProcess shell;
   QTimer monitor;
+#ifdef Q_OS_WIN
+  struct Console;
+  std::shared_ptr<Console> console;
+  void ended(quint32 code);
+  const VTermStateFallbacks *fallbacks = nullptr;
+  QByteArray folderNote;
+#else
+  QProcess shell;
   int fd = -1;
   qint64 session = 0;
   QSocketNotifier *reader = nullptr, *writer = nullptr;
+  void readReady();
+  void signalJobs(int signal);
+#endif
   QByteArray output;
   QString cwd, message, preedit;
   bool hasJob = false;
@@ -104,13 +118,19 @@ private:
 
   void configure();
   void resizeGrid();
-  void readReady();
-  void writeReady();
-  void enqueue(const char *, size_t);
-  void refresh();
+  // What each system does its own way.
+  void setup();
+  void shutdown();
+  void start(const QString &directory);
+  bool open() const;
+  void resizePty();
   void closePty();
+  void endJobs();
+  void refresh();
+  void writeReady();
+  void received(const char *, size_t);
+  void enqueue(const char *, size_t);
   void finish(const QString &);
-  void signalJobs(int signal);
   void resetSelection();
   int pointIndex(QPointF) const;
   void sendPointer(QPointF, Qt::KeyboardModifiers);

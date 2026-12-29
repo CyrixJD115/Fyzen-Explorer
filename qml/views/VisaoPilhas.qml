@@ -64,7 +64,7 @@ Item {
         if (!pl) return
         origem = { caixa: pl.mapToItem(v, 0, 0, pl.width, pl.height), n: pl.n, cor: pl.cor, escala: pl.escala, quando: Date.now() }
     }
-    function dentroDe(filho, pai) { return pai !== "" && filho !== pai && filho.startsWith(pai === "/" ? "/" : pai + "/") }
+    function dentroDe(filho, pai) { return Ds.dentroDe(filho, pai) }
     function caixaPadrao() { return Qt.rect(v.width / 2 - celW / 2, 40, celW, celH * 0.7) }
     function aoMudarCaminho() {
         const novo = aba ? aba.caminho : "", ant = _caminho
@@ -74,7 +74,8 @@ Item {
             const o = origem && Date.now() - origem.quando < 2500 ? origem : null
             lequeT.entrar(o ? o.caixa : caixaPadrao(), o ? o.n : 5, o ? o.cor : Tema.destaque, o ? o.escala : zoom)
         } else if (dentroDe(ant, novo)) {
-            _voltarPara = (novo === "/" ? "/" : novo + "/") + ant.slice(novo === "/" ? 1 : novo.length + 1).split("/")[0]
+            const base = novo.endsWith("/") ? novo : novo + "/"
+            _voltarPara = base + ant.slice(base.length).split("/")[0]
         }
         origem = null
     }

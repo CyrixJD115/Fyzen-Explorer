@@ -16,7 +16,7 @@ Item {
         if (!aba) return
         fecharFiltros()
         editando = true
-        campo.text = aba.caminho
+        campo.text = Ds.comoVisto(aba.caminho)
         campo.forceActiveFocus()
         campo.selectAll()
         sug.lista = []
@@ -40,7 +40,7 @@ Item {
     Connections { target: b.aba; function onCaminhoMudou() { b.mudouPasta() } }
 
     function dicaAtalho(key) {
-        return [Ds.t("at." + key), arquivos.atalhos[key]].filter(Boolean).join(" · ")
+        return [Ds.t("at." + key), Ds.tecla(arquivos.atalhos[key])].filter(Boolean).join(" · ")
     }
 
     // Stroke the small toolbar symbols in the current palette, independent of
@@ -136,9 +136,9 @@ Item {
         id: nav
         x: 12; anchors.verticalCenter: parent.verticalCenter
         spacing: 4
-        BotaoNav { glifo: "◂"; dica: Ds.t("dica.voltar", { a: ((arquivos.atalhos || {}).voltar || "") }); habilitado: !!b.aba && b.aba.podeVoltar; onClicado: b.aba.voltar(); onDireito: (p) => Ds.janela.menuHistorico(-1, p) }
-        BotaoNav { glifo: "▸"; dica: Ds.t("dica.avancar", { a: ((arquivos.atalhos || {}).avancar || "") }); habilitado: !!b.aba && b.aba.podeAvancar; onClicado: b.aba.avancar(); onDireito: (p) => Ds.janela.menuHistorico(1, p) }
-        BotaoNav { glifo: "▴"; dica: Ds.t("dica.subir", { a: ((arquivos.atalhos || {}).subir || "") }); habilitado: !!b.aba; onClicado: b.aba.subir() }
+        BotaoNav { glifo: "◂"; dica: Ds.t("dica.voltar", { a: Ds.tecla((arquivos.atalhos || {}).voltar) }); habilitado: !!b.aba && b.aba.podeVoltar; onClicado: b.aba.voltar(); onDireito: (p) => Ds.janela.menuHistorico(-1, p) }
+        BotaoNav { glifo: "▸"; dica: Ds.t("dica.avancar", { a: Ds.tecla((arquivos.atalhos || {}).avancar) }); habilitado: !!b.aba && b.aba.podeAvancar; onClicado: b.aba.avancar(); onDireito: (p) => Ds.janela.menuHistorico(1, p) }
+        BotaoNav { glifo: "▴"; dica: Ds.t("dica.subir", { a: Ds.tecla((arquivos.atalhos || {}).subir) }); habilitado: !!b.aba; onClicado: b.aba.subir() }
     }
 
     Item {

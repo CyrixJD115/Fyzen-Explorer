@@ -16,7 +16,9 @@ Item {
         id: fechar
         objectName: "closeWindow"
         anchors.right: parent.right
-        width: 36; height: parent.height
+        // Their title bars have one.
+        visible: !Ds.mac && !Ds.windows
+        width: visible ? 36 : 8; height: parent.height
         Accessible.role: Accessible.Button
         Accessible.name: "Close window"
         Accessible.onPressAction: Ds.janela.close()
@@ -91,14 +93,14 @@ Item {
             HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
             TapHandler { id: tap; onTapped: button.clicked() }
         }
-        HeaderAction { label: "Commands"; key: arquivos.atalhos.commands; onClicked: Ds.janela.openCommands() }
-        HeaderAction { label: "Terminal"; key: arquivos.atalhos.terminal; selected: !!Ds.janela && Ds.janela.terminalOpen; onClicked: Ds.janela.toggleTerminal() }
-        HeaderAction { label: "Settings"; key: arquivos.atalhos.settings; onClicked: Ds.janela.openSettings() }
+        HeaderAction { label: "Commands"; key: Ds.tecla(arquivos.atalhos.commands); onClicked: Ds.janela.openCommands() }
+        HeaderAction { label: "Terminal"; key: Ds.tecla(arquivos.atalhos.terminal); selected: !!Ds.janela && Ds.janela.terminalOpen; onClicked: Ds.janela.toggleTerminal() }
+        HeaderAction { label: "Settings"; key: Ds.tecla(arquivos.atalhos.settings); onClicked: Ds.janela.openSettings() }
         HeaderAction {
             objectName: "adminMode"
             // Unlocked means that the next request for root needs no password.
             label: arquivos.adminAsking ? "Waiting for password" : arquivos.admin ? "Admin on" : arquivos.adminUnlocked ? "Admin ready" : "Admin"
-            key: arquivos.atalhos.admin
+            key: Ds.tecla(arquivos.atalhos.admin)
             tone: Tema.alerta
             selected: arquivos.admin || arquivos.adminUnlocked || arquivos.adminAsking
             onClicked: Ds.janela.alternarAdmin()

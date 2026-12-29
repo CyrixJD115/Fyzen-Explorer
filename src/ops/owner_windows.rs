@@ -52,7 +52,7 @@ fn folder(var: &str, fallback: &str) -> PathBuf {
 }
 /// Whether a path has to keep its owner: the system's, or another account's.
 pub(super) fn protected(path: &Path) -> bool {
-    let real = path.parent().and_then(|p| Some(p.canonicalize().ok()?.join(path.file_name()?)));
+    let real = path.parent().and_then(|p| Some(sys::real(p).ok()?.join(path.file_name()?)));
     let real = real.unwrap_or_else(|| path.into());
     let real = sys::slashes(&real.to_string_lossy()).to_lowercase();
     let real = Path::new(&real);
@@ -343,7 +343,7 @@ mod tests {
     }
     #[test]
     fn rights_go_there_and_back() {
-        let tmp = tempfile::tempdir().unwrap();
+        let tmp = sys::scratch();
         let path = tmp.path().join("a");
         fs::write(&path, "a").unwrap();
         let file = open_as(&path, (FILE_READ_ATTRIBUTES | READ_CONTROL | WRITE_DAC).0).unwrap();

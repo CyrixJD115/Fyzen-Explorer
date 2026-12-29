@@ -113,7 +113,7 @@ fn location(input: &str, base: &str, check: bool) -> Value {
         let watched = if trash {
             crate::ops::trash_dirs()
         } else {
-crate::desktop::recent_sources()
+            crate::desktop::recent_sources()
         };
         return json!({
             "caminho": path, "titulo": title, "codigo": if trash {"0x7RA5H0"} else {"0xREC000"},
@@ -340,6 +340,20 @@ pub fn call(method: &str, args: &Value) -> Option<Result<Value, String>> {
 mod tests {
     use super::*;
 
+    #[cfg(windows)]
+    #[test]
+    fn drives_are_below_the_top() {
+        let to = |input: &str, base: &str| resolve(input, base).map(|p| crate::sys::slashes(&p.to_string_lossy()));
+        assert_eq!(to("../d", "C:/tmp/a").unwrap(), "C:/tmp/d");
+        assert_eq!(to("file:///C:/tmp/a%23b", RECENT).unwrap(), "C:/tmp/a#b");
+        assert_eq!(to(r"C:\Users\x", RECENT).unwrap(), "C:/Users/x");
+        assert_eq!(to("d:", "C:/tmp").unwrap(), "D:/");
+        assert_eq!(to("..", "C:/").unwrap(), "/");
+        assert_eq!(to("/", "C:/tmp").unwrap(), "/");
+        assert_eq!(to(r"\\server\share\a", "/").unwrap(), "//server/share/a");
+        assert_eq!(to("trash:/", "/").unwrap(), TRASH);
+    }
+    #[cfg(unix)]
     #[test]
     fn local_navigation_keeps_virtual_locations_separate() {
         assert_eq!(resolve("../d", "/tmp/a"), Some("/tmp/d".into()));

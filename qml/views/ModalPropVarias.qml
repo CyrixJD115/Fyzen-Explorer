@@ -40,15 +40,15 @@ Modal {
         Column {
             width: (parent.width - 16) / 2; spacing: 8
             Rotulo { text: Ds.t("prop.perm"); tamanho: 13; color: Tema.destaque }
-            Leitura { width: parent.width; tamanho: 11; color: Tema.texto3; text: Ds.t("pv.permDica") }
+            Leitura { visible: !Ds.windows; width: parent.width; tamanho: 11; color: Tema.texto3; text: Ds.t("pv.permDica") }
             Row {
                 spacing: 6
                 Repeater {
-                    model: ["644", "755", "600", "u+x", "go-w", "a+X"]
-                    Chip { required property string modelData; texto: modelData; ativo: mudanca.texto === modelData; onClicado: mudanca.texto = modelData }
+                    model: Ds.windows ? ["a-w", "a+w"] : ["644", "755", "600", "u+x", "go-w", "a+X"]
+                    Chip { required property string modelData; texto: Ds.windows ? (modelData === "a-w" ? "Read-only" : "Can be changed") : modelData; ativo: mudanca.texto === modelData; onClicado: mudanca.texto = modelData }
                 }
             }
-            Campo { id: mudanca; width: parent.width; onCancelado: mv.fechar(); mono: true; dica: "644 · u+x,go-w · a+X" }
+            Campo { id: mudanca; visible: !Ds.windows; width: parent.width; onCancelado: mv.fechar(); mono: true; dica: "644 · u+x,go-w · a+X" }
             Marcador { id: recursivo; texto: Ds.t("pv.recursivo") }
             Botao {
                 text: Ds.t("prop.aplicar"); tamanho: 11; tipo: "primario"; habilitado: mudanca.texto.trim() !== ""
@@ -56,7 +56,7 @@ Modal {
             }
             Botao { text: Ds.t("admin.posse"); tamanho: 11; tipo: "sutil"; onClicado: Ds.janela.tomarPosse(Array.from(mv.lista)) }
             Item { width: 1; height: 6 }
-            Rotulo { text: Ds.t("pv.grupoTitulo"); tamanho: 13; color: Tema.destaque }
+            Rotulo { visible: !Ds.windows; text: Ds.t("pv.grupoTitulo"); tamanho: 13; color: Tema.destaque }
             Flow {
                 width: parent.width; spacing: 4
                 Repeater {

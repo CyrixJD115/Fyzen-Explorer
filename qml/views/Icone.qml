@@ -15,7 +15,7 @@ Item {
     // Manual assignments, original-colour mode and artwork previews bypass the shader.
     readonly property bool projected: Tema.hologram && Tema.efeitos && tint > 0 && img.status === Image.Ready
     readonly property string resolved: {
-        if (assigned.startsWith("/")) return Native.iconFile(assigned) || fonte
+        if (Ds.absoluto(assigned)) return Native.iconFile(assigned) || fonte
         const url = assigned ? "image://icone/" + encodeURIComponent(assigned) + "?g=" + (folder ? "folder" : "text-x-generic") : fonte
         return url.startsWith("image://icone/") ? url + (url.includes("?") ? "&" : "?") + "v=" + arquivos.iconRevision : url
     }

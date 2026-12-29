@@ -19,7 +19,7 @@ Modal {
         const w = Ds.janela, a = arquivos, tab = a.aba
         let list = []
         function add(label, id, action, detail) {
-            list.push({label:label, action:action, detail:detail || a.atalhos[id] || ""})
+            list.push({label:label, action:action, detail:detail || Ds.tecla(a.atalhos[id])})
         }
         add("Explorer settings", "settings", w.openSettings)
         add("Edit context menus", "", () => w.menuCustomizer.openFor("file"))

@@ -17,9 +17,32 @@ QtObject {
     }
 
     function t(k, a) {
-        let s = catalogo && catalogo[k] !== undefined ? catalogo[k] : (_en[k] !== undefined ? _en[k] : k)
+        let s = catalogo && catalogo[k] !== undefined ? catalogo[k] : (_own[k] !== undefined ? _own[k] : _en[k] !== undefined ? _en[k] : k)
         if (a) for (const n in a) s = s.split("{" + n + "}").join(a[n])
         return s
+    }
+
+    // Paths have forward slashes on every system. On Windows they begin with a
+    // drive, and "/" stands for all of them.
+    readonly property bool mac: opcoes.sistema === "macos"
+    readonly property bool windows: opcoes.sistema === "windows"
+    function absoluto(p) { return /^([A-Za-z]:)?\//.test(p || "") }
+    function urlDe(p) { return "file://" + (p.startsWith("/") ? "" : "/") + p.split("/").map(encodeURIComponent).join("/").replace("%3A", ":") }
+    function nomeDe(p) { return p.slice(p.lastIndexOf("/") + 1) }
+    function paiDe(p) {
+        const pai = p.slice(0, p.lastIndexOf("/"))
+        return pai === "" || /^[A-Za-z]:$/.test(pai) ? pai + "/" : pai
+    }
+    function dentroDe(p, pasta) { return !!pasta && p !== pasta && p.startsWith(pasta.endsWith("/") ? pasta : pasta + "/") }
+    // A path as the user knows it.
+    function comoVisto(p) { return windows && absoluto(p) && p !== "/" ? p.replace(/\//g, "\\") : p }
+    // Shortcuts are written the same everywhere. Qt's Ctrl is ⌘ on a Mac.
+    function tecla(seq) {
+        if (!mac || !seq) return seq || ""
+        const parts = _norm(seq).split("+"), last = seq.endsWith("++") ? "+" : parts.pop()
+        const signs = { Meta: "⌃", Alt: "⌥", Shift: "⇧", Ctrl: "⌘" }
+        const keys = { Left: "←", Right: "→", Up: "↑", Down: "↓", Return: "↩", Backspace: "⌫", Del: "⌦", Tab: "⇥", Esc: "⎋", Home: "↖", End: "↘", PgUp: "⇞", PgDown: "⇟" }
+        return ["Meta", "Alt", "Shift", "Ctrl"].filter(m => parts.includes(m)).map(m => signs[m]).join("") + (keys[last] || last)
     }
 
     function tipoDe(it) {
@@ -97,6 +120,17 @@ QtObject {
         return l
     }
 
+    // What is called or done differently on this system.
+    readonly property var _own: mac ? {
+        "admin.senha": "Your password is asked for by macOS, not by Fyzen.",
+        "menu.terminal": "Open in Terminal",
+        "disco.desmontar": "Unmount",
+        "at.fixas": "Fixed: arrows move · ⇧+arrows extend · ↩ opens · ⌫ goes up · ⇥/↑↓ in the stack panels · ⎋ leaves/clears · typing jumps to the name · F1 this screen."
+    } : windows ? {
+        "admin.senha": "Windows asks for permission, not Fyzen.",
+        "admin.textoAbrir": "Your account may not read this folder. Admin mode shows it as an administrator sees it. Everything you do is done as an administrator until you leave.",
+        "prop.perm": "ATTRIBUTES", "prop.montagem": "DRIVE", "prop.dono": "OWNER"
+    } : {}
     readonly property var _en: ({
         "apps.titulo": "Open with another application",
         "apps.padraoTitulo": "Default application for the type",

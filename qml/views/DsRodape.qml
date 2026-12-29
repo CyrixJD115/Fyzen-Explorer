@@ -16,7 +16,7 @@ Item {
             for (const d of (sec.itens || [])) {
                 const m = String(d.caminho || "")
                 if (!d.montado || !m) continue
-                const dentro = cam === m || cam.startsWith(m.endsWith("/") ? m : m + "/")
+                const dentro = cam === m || Ds.dentroDe(cam, m)
                 if (dentro && m.length > melhor) { melhor = m.length; u = d.uso || 0 }
             }
         }

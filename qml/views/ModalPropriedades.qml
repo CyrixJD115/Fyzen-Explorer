@@ -84,12 +84,12 @@ Modal {
                         onAccepted: if (mpr.p && text !== mpr.p.nome) {
                             const e = arquivos.renomear(mpr.caminho, text)
                             if (e) Ds.janela.avisar("erro", e)
-                            else { mpr.caminho = mpr.caminho.substring(0, mpr.caminho.lastIndexOf("/") + 1) + text; arquivos.propriedades(mpr.caminho) }
+                            else { mpr.caminho = mpr.caminho.slice(0, -Ds.nomeDe(mpr.caminho).length) + text; arquivos.propriedades(mpr.caminho) }
                         }
                     }
                 }
                 Par { r: Ds.t("prop.tipo"); v: mpr.p ? mpr.p.mime + " · " + mpr.p.tipo : "" }
-                Par { r: Ds.t("prop.local"); v: mpr.p ? (mpr.p.local || mpr.p.pastaPai) : "" }
+                Par { r: Ds.t("prop.local"); v: mpr.p ? Ds.comoVisto(mpr.p.local || mpr.p.pastaPai) : "" }
                 Par { r: Ds.t("prop.tamanho"); v: mpr.p ? (mpr.p.tamanhoRecursivoTexto || mpr.p.tamanhoTexto) : "" }
                 Par { visible: !!mpr.p && !!mpr.p.conteudo; r: Ds.t("prop.conteudo"); v: mpr.p ? (mpr.p.conteudo || "") : "" }
                 Par { r: "FILE_ID"; v: mpr.p ? mpr.p.codigo : "" }
@@ -116,7 +116,20 @@ Modal {
             spacing: 12
             Bloco2 {
                 titulo: Ds.t("prop.perm")
+                // Windows knows one of these: whether a file may be changed.
+                Par { visible: Ds.windows; r: Ds.t("prop.dono"); v: mpr.p ? mpr.p.dono || "" : "" }
+                Marcador {
+                    id: soLeitura
+                    visible: Ds.windows && !!mpr.p && mpr.p.mime !== "inode/directory"
+                    texto: "Read-only"
+                    marcado: !mpr.bits[1]
+                    onAlternado: (novo) => {
+                        mpr.bits = mpr.bits.map((b, i) => i % 3 === 1 ? !novo : b)
+                        marcado = Qt.binding(() => !mpr.bits[1])
+                    }
+                }
                 Grid {
+                    visible: !Ds.windows
                     columns: 4; columnSpacing: 14; rowSpacing: 6
                     Item { width: 80; height: 16 }
                     Repeater { model: ["prop.ler", "prop.escrever", "prop.executar"]; Codigo { required property string modelData; text: Ds.t(modelData); tamanho: 11; color: Tema.texto2; width: 70 } }
@@ -145,6 +158,7 @@ Modal {
                     }
                 }
                 Flow {
+                    visible: !Ds.windows
                     width: parent.width; spacing: 4
                     Codigo { width: 80; y: 4; text: Ds.t("pv.grupoTitulo"); tamanho: 11; color: Tema.texto2 }
                     Repeater {
@@ -159,7 +173,7 @@ Modal {
                 Row {
                     spacing: 10
                     // The octal mode, what applies it, and whose the file is.
-                    Text { textFormat: Text.PlainText; anchors.verticalCenter: parent.verticalCenter; text: mpr.octal; font.family: Tema.fMono; font.pixelSize: 13; color: Tema.secundaria }
+                    Text { visible: !Ds.windows; textFormat: Text.PlainText; anchors.verticalCenter: parent.verticalCenter; text: mpr.octal; font.family: Tema.fMono; font.pixelSize: 13; color: Tema.secundaria }
                     Botao {
                         text: Ds.t("prop.aplicar"); tamanho: 11
                         tipo: mpr.p && mpr.octal !== mpr.p.modo ? "primario" : "secundario"
@@ -177,7 +191,7 @@ Modal {
             }
             Bloco2 {
                 titulo: Ds.t("prop.disco")
-                Par { r: Ds.t("prop.montagem"); v: mpr.p ? (mpr.p.montagem || "") : "" }
+                Par { r: Ds.t("prop.montagem"); v: mpr.p ? Ds.comoVisto(mpr.p.montagem || "") : "" }
                 Par { r: ""; v: mpr.p ? Ds.t("prop.livre", { l: mpr.p.livreTexto || "?", t: mpr.p.totalTexto || "?" }) : "" }
                 BarraSegmentada { width: parent.width; height: 10; valor: mpr.p ? (mpr.p.uso || 0) : 0; cor: mpr.p && mpr.p.uso > 0.9 ? Tema.alerta : Tema.destaque; larguraSeg: 6; vao: 2 }
             }

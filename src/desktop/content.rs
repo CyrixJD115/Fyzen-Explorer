@@ -149,7 +149,7 @@ fn mode(st: &fs::Metadata) -> String {
     format!("{:03o}", sys::mode(st) & 0o7777)
 }
 fn mountpoint(path: &str) -> PathBuf {
-    let path = fs::canonicalize(path).unwrap_or_else(|_| PathBuf::from(path));
+    let path = sys::real(Path::new(path)).unwrap_or_else(|_| PathBuf::from(path));
     let path = PathBuf::from(sys::slashes(&path.to_string_lossy()));
     sys::mount_of(&path).map_or_else(sys::root, |m| m.path)
 }

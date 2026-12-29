@@ -11,11 +11,11 @@ Modal {
     property var packs: []
     property string message: ""
     readonly property string selected: arquivos.requestedIcons
-    readonly property var shown: ["", ...(selected.startsWith("/") ? [selected] : []), ...packs]
+    readonly property var shown: ["", ...(Ds.absoluto(selected) ? [selected] : []), ...packs]
         .filter(name => label(name).toLowerCase().includes(search.text.trim().toLowerCase()))
     function label(name) {
         if (!name) return "System  ·  " + Native.systemIcons()
-        return name.startsWith("/") ? name.slice(name.lastIndexOf("/") + 1) + "  ·  Local" : name
+        return Ds.absoluto(name) ? Ds.nomeDe(name) + "  ·  Local" : name
     }
     function show() {
         packs = Array.from(Native.iconThemes())

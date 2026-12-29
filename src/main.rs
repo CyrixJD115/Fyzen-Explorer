@@ -278,7 +278,6 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tempfile::tempdir;
 
     fn parse(args: &[&str]) -> Result<Value, String> {
         options(args.iter().map(|s| s.to_string())).map(Option::unwrap)
@@ -316,13 +315,15 @@ mod tests {
             assert!(parse(&[bad]).is_err());
         }
         assert!(parse(&["--wait", "-1"]).is_err());
-        assert!(parse(&["--view", "list", "file://remote/home"]).is_err());
+        // Windows reaches other computers by such a path.
+        assert_eq!(parse(&["--view", "list", "file://remote/home/a"]).is_ok(), cfg!(windows));
     }
 
     #[test]
     fn file_manager_selects_directories_and_preserves_special_names() {
-        let tmp = tempdir().unwrap();
-        let dir = tmp.path().join("data #1 ");
+        let tmp = sys::scratch();
+        // Windows takes no space at the end.
+        let dir = tmp.path().join(if cfg!(windows) { "data #1" } else { "data #1 " });
         let file = tmp.path().join("report %28 ;.txt");
         let dangling = tmp.path().join("broken");
         fs::create_dir(&dir).unwrap();
@@ -331,16 +332,17 @@ mod tests {
         let file_url = url::Url::from_file_path(&file).unwrap().to_string();
         let request = json!([dir, file_url, dangling, "trash:/", "recentdocuments:/"]);
         let opened = group_paths(&request, false);
+        let key = |p: &Path| sys::slashes(p.to_str().unwrap());
         assert_eq!(
-            opened[tmp.path().to_str().unwrap()],
+            opened[key(tmp.path())],
             json!([file, dangling])
         );
-        assert_eq!(opened[dir.to_str().unwrap()], json!([]));
+        assert_eq!(opened[key(&dir)], json!([]));
         assert_eq!(opened["trash:"], json!([]));
         assert_eq!(opened["recent:"], json!([]));
         let selected = group_paths(&request, true);
         assert_eq!(
-            selected[tmp.path().to_str().unwrap()],
+            selected[key(tmp.path())],
             json!([dir, file, dangling])
         );
     }

@@ -24,7 +24,7 @@ Item {
         const it = p.item
         if (p.secao === "lixeira") arquivos.aba.irPara("trash:")
         else if (p.secao === "dispositivos" && !it.montado) arquivos.montar(it.dispositivo)
-        else if (p.secao === "recentes") arquivos.aba.irPara(it.caminho.substring(0, it.caminho.lastIndexOf("/")))
+        else if (p.secao === "recentes") arquivos.aba.irPara(Ds.paiDe(it.caminho))
         else arquivos.aba.irPara(it.caminho)
     }
     Item {
@@ -154,7 +154,7 @@ Item {
                                     if (e.button === Qt.RightButton) Ds.janela.menuLocal(it.modelData, sec.modelData.secao, mapToItem(null, e.x, e.y))
                                     else if (e.button === Qt.MiddleButton) { if (it.modelData.caminho) arquivos.novaAba(it.modelData.caminho) }
                                     else if (it.ehDisp && !it.montado) arquivos.montar(it.modelData.dispositivo)
-                                    else if (sec.modelData.secao === "recentes") arquivos.aba.irPara(it.modelData.caminho.substring(0, it.modelData.caminho.lastIndexOf("/")))
+                                    else if (sec.modelData.secao === "recentes") arquivos.aba.irPara(Ds.paiDe(it.modelData.caminho))
                                     else arquivos.aba.irPara(it.modelData.caminho)
                                 }
                             }

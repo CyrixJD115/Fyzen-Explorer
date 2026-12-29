@@ -8,7 +8,7 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir -m 700 "$tmp"/{home,run}
 "$(qmake6 -query QT_HOST_LIBEXECS)/moc" "$root/src/terminal.hpp" -o "$tmp/terminal.hpp.moc"
 c++ -std=c++17 -fPIC -Wall -Wextra -I"$tmp" -I"$root/src" \
-    "$root/src/terminal.cpp" "$root/tests/terminal.cpp" \
+    "$root/src/terminal.cpp" "$root/src/terminal_unix.cpp" "$root/tests/terminal.cpp" \
     $(pkg-config --cflags --libs Qt6Quick Qt6Test vterm) -o "$tmp/test"
 
 cd "$tmp/home"

@@ -1,0 +1,10 @@
+[Icon Theme]
+Name=Fyzen
+Comment=Fyzen Explorer's own icons
+Directories=scalable
+
+[scalable]
+Size=64
+MinSize=8
+MaxSize=512
+Type=Scalable

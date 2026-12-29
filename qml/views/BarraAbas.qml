@@ -49,9 +49,9 @@ Item {
             { texto: "Open in new window", acao: () => arquivos.novaJanela(path) },
             { texto: "Copy folder path", acao: () => arquivos.copiarCaminhos([path]) },
             { sep: true },
-            { texto: "Reopen closed tab", atalho: arquivos.atalhos.reopenTab,
+            { texto: "Reopen closed tab", atalho: Ds.tecla(arquivos.atalhos.reopenTab),
               desabilitado: !arquivos.closedTabs.length, acao: arquivos.reopenTab },
-            { texto: "Close tab", atalho: arquivos.atalhos.fecharAba,
+            { texto: "Close tab", atalho: Ds.tecla(arquivos.atalhos.fecharAba),
               desabilitado: arquivos.abas.length === 1, acao: () => arquivos.fecharAba(arquivos.abas.indexOf(tab)) }
         ], point)
     }
@@ -148,7 +148,7 @@ Item {
             Chanfro { anchors.fill: parent; corte: 5; preenchimento: mn.containsMouse ? Tema.hover : "transparent"; borda: Tema.alfa(Tema.destaque, 0.4) }
             Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: "+"; font.pixelSize: 15; color: Tema.destaque }
             MouseArea { id: mn; anchors.fill: parent; hoverEnabled: true; onClicked: arquivos.novaAba("") }
-            DicaTexto { texto: Ds.t("aba.nova") + " · " + ((arquivos.atalhos || {}).novaAba || ""); sobre: mn.containsMouse }
+            DicaTexto { texto: Ds.t("aba.nova") + " · " + Ds.tecla((arquivos.atalhos || {}).novaAba); sobre: mn.containsMouse }
         }
     }
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Tema.alfa(Tema.destaque, 0.5) }

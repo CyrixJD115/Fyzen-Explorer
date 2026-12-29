@@ -38,7 +38,7 @@ Item {
     }
     onRequestedIconsChanged: if (initialized) refreshIcons()
     function iconKey(path, folder) {
-        if (!path || !path.startsWith("/")) return ""
+        if (!Ds.absoluto(path)) return ""
         if (folder) return path
         const dot = path.lastIndexOf(".")
         return dot > path.lastIndexOf("/") + 1 && dot < path.length - 1
@@ -76,8 +76,8 @@ Item {
     function shortcuts() {
         const result = {}, overrides = prefs.shortcuts || {}
         for (const name of Object.keys(bindings)) {
-            const [action, fallback] = bindings[name]
-            result[action] = typeof overrides[name] === "string" ? overrides[name] : fallback
+            const [action, fallback, onMac] = bindings[name]
+            result[action] = typeof overrides[name] === "string" ? overrides[name] : Ds.mac && onMac || fallback
         }
         return result
     }
@@ -154,7 +154,7 @@ Item {
         restoreTab(last)
     }
     function panes() { return abas.concat(pairs.filter(p => !!p)) }
-    function folder(tab) { return tab && tab.caminho.startsWith("/") ? tab.caminho : "" }
+    function folder(tab) { return tab && Ds.absoluto(tab.caminho) && !(Ds.windows && tab.caminho === "/") ? tab.caminho : "" }
     function switchTab() {
         ladoAtivo = dividido && focused[abaAtual] ? "direito" : "esquerdo"
         abasMudou()
@@ -339,7 +339,7 @@ Item {
         })
     }
     function montar(path) { device("montar", path) }
-    function affected(mount) { return panes().filter(t => mount && (t.caminho === mount || t.caminho.startsWith(mount + "/"))) }
+    function affected(mount) { return panes().filter(t => mount && (t.caminho === mount || Ds.dentroDe(t.caminho, mount))) }
     function prepararDesmontar(path, eject) {
         let info = Native.call(eject ? "prepararEjetar" : "prepararDesmontar", [path])
         if (!info || !info.dispositivo) return {}
@@ -405,7 +405,7 @@ Item {
     }
     function copiarPara(paths) { escolherPasta(folder(aba), "copiarPara", paths) }
     function moverPara(paths) { escolherPasta(folder(aba), "moverPara", paths) }
-    function archiveParent(path) { return path.slice(0, path.lastIndexOf("/")) || "/" }
+    function archiveParent(path) { return Ds.paiDe(path) }
     function archiveBase(path) {
         const name = path.split("/").pop()
         const ext = Array.from(compactadores.extensions || []).find(ext => name.toLowerCase().endsWith(ext))
@@ -458,7 +458,7 @@ Item {
                 refreshPlaces()
                 break
             case "focus":
-                const path = event[1], parent = path.slice(0, path.lastIndexOf("/")) || "/"
+                const path = event[1], parent = Ds.paiDe(path)
                 for (const tab of panes()) if (tab.caminho === parent) tab.focar(parent, [path])
                 break
             }

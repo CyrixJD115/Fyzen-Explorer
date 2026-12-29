@@ -110,6 +110,10 @@ impl Bin {
             return Ok(());
         }
         fs::create_dir_all(&self.base)?;
+        // A link to somewhere else is not a bin.
+        if !folder(&self.base) {
+            return Err(err("Invalid trash location"));
+        }
         if system {
             const HIDDEN_SYSTEM: u32 = 0x6;
             // Explorer knows the folder by this, and shows all bins as one.

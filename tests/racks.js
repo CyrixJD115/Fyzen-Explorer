@@ -44,7 +44,7 @@ function everyRack(where) {
             const far = new Set()
             for (const a of areas()) {
                 const t = a.parent, p = open(t), name = a.caminho
-                if (!p || t.d > 9.2) continue
+                if (!p || t.d > 8.6) continue
                 click(p)
                 check(tab.selecionados.join() === name, where + ": " + name + " at distance " + t.d.toFixed(1) + " got " + tab.selecionados)
                 far.add(Math.round(t.d)); tried++

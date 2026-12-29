@@ -1,8 +1,13 @@
+#include <QtGlobal>
+#ifdef Q_OS_LINUX
 #include "bus.hpp"
+#include "portal.hpp"
+#else
+#include "instance.hpp"
+#endif
 #include "fyzen-explorer/src/qt.rs.h"
 #include "images.hpp"
 #include "model.hpp"
-#include "portal.hpp"
 #include "terminal.hpp"
 #ifdef FYZEN_WINDOWSYSTEM
 #include <KWindowSystem>
@@ -12,6 +17,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileSystemWatcher>
+#include <QFileOpenEvent>
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QJsonObject>
@@ -23,6 +29,33 @@
 #include <QThreadPool>
 #include <QTimer>
 #include <QUuid>
+
+#ifdef Q_OS_WIN
+#include <dwmapi.h>
+#endif
+
+// The title bar in the colours of the theme. Elsewhere the desktop draws it.
+#ifdef Q_OS_MACOS
+void dressWindow(QWindow *window, const QColor &base, const QColor &text, const QColor &edge);
+#else
+static void dressWindow(QWindow *window, const QColor &base, const QColor &text, const QColor &edge) {
+#ifdef Q_OS_WIN
+  if (QGuiApplication::platformName() != "windows")
+    return;
+  const auto handle = reinterpret_cast<HWND>(window->winId());
+  // By number: older headers do not name them, and older systems ignore them.
+  constexpr DWORD darkMode = 20, borderColor = 34, captionColor = 35, textColor = 36;
+  const BOOL dark = base.lightnessF() < 0.5;
+  DwmSetWindowAttribute(handle, darkMode, &dark, sizeof(dark));
+  for (auto [what, color] : {std::pair(captionColor, base), {textColor, text}, {borderColor, edge}}) {
+    const COLORREF value = RGB(color.red(), color.green(), color.blue());
+    DwmSetWindowAttribute(handle, what, &value, sizeof(value));
+  }
+#else
+  Q_UNUSED(window) Q_UNUSED(base) Q_UNUSED(text) Q_UNUSED(edge)
+#endif
+}
+#endif
 
 static QString from(rust::Str s) {
   return QString::fromUtf8(s.data(), s.size());
@@ -81,6 +114,10 @@ class Native : public QObject {
   int counter = 0;
   QHash<int, std::shared_ptr<std::atomic_bool>> jobs;
   IconThemes icons;
+#ifdef Q_OS_WIN
+  static inline const QString dropEffect =
+      R"(application/x-qt-windows-mime;value="Preferred DropEffect")";
+#endif
 
 public:
   Thumbnails *thumbs = nullptr;
@@ -159,6 +196,10 @@ public:
   Q_INVOKABLE void colors(QColor base, QColor accent) {
     thumbs->colors(base, accent);
   }
+  Q_INVOKABLE void frame(QQuickWindow *window, QColor base, QColor text, QColor edge) {
+    if (window)
+      dressWindow(window, base, text, edge);
+  }
   Q_INVOKABLE QStringList iconThemes() const { return icons.available(); }
   Q_INVOKABLE QString systemIcons() const { return icons.systemName(); }
   Q_INVOKABLE QString useIcons(const QString &name) const {
@@ -186,10 +227,18 @@ public:
     return QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded);
   }
   Q_INVOKABLE QString local(const QString &url) {
-    if (url.startsWith('/'))
-      return url;
-    QUrl u(url);
-    return u.isLocalFile() && u.host().isEmpty() ? u.toLocalFile() : QString();
+    if (QDir::isAbsolutePath(url))
+      return QDir::fromNativeSeparators(url);
+    return localPath(QUrl(url));
+  }
+  // Another computer in the address of a file is a share on Windows. Elsewhere
+  // it means nothing that could be opened.
+  static QString localPath(const QUrl &url) {
+#ifndef Q_OS_WIN
+    if (!url.host().isEmpty())
+      return {};
+#endif
+    return url.isLocalFile() ? url.toLocalFile() : QString();
   }
   Q_INVOKABLE void copy(const QStringList &paths, const QString &mode) {
     auto clipboard = QGuiApplication::clipboard();
@@ -197,8 +246,12 @@ public:
       clipboard->clear();
       return;
     }
+    // Other programs of Windows expect its own way to write a path.
+    QStringList shown;
+    for (const auto &path : paths)
+      shown << (QDir::isAbsolutePath(path) ? QDir::toNativeSeparators(path) : path);
     if (mode == "text") {
-      clipboard->setText(paths.join('\n'));
+      clipboard->setText(shown.join('\n'));
       return;
     }
     if (paths.isEmpty())
@@ -211,7 +264,11 @@ public:
       gnome += '\n' + urls.last().toEncoded();
     }
     data->setUrls(urls);
-    data->setText(paths.join('\n'));
+    data->setText(shown.join('\n'));
+#ifdef Q_OS_WIN
+    // DROPEFFECT_MOVE is 2, and a copy that may also be linked is 5.
+    data->setData(dropEffect, QByteArray::fromHex(mode == "cut" ? "02000000" : "05000000"));
+#endif
     data->setData("application/x-kde-cutselection", mode == "cut" ? "1" : "0");
     data->setData("x-special/gnome-copied-files", gnome);
     clipboard->setMimeData(data);
@@ -222,8 +279,8 @@ public:
     QStringList paths;
     if (data) {
       for (auto url : data->urls())
-        if (url.isLocalFile() && url.host().isEmpty())
-          paths << url.toLocalFile();
+        if (const auto path = localPath(url); !path.isEmpty())
+          paths << path;
       cut = data->data("application/x-kde-cutselection").trimmed() == "1";
       if (data->hasFormat("x-special/gnome-copied-files")) {
         auto lines = data->data("x-special/gnome-copied-files").split('\n');
@@ -231,10 +288,15 @@ public:
         if (paths.isEmpty())
           for (auto line : lines) {
             auto url = QUrl::fromEncoded(line.trimmed());
-            if (url.isLocalFile() && url.host().isEmpty())
-              paths << url.toLocalFile();
+            if (const auto path = localPath(url); !path.isEmpty())
+              paths << path;
           }
       }
+#ifdef Q_OS_WIN
+      const auto effect = data->data(dropEffect);
+      if (!effect.isEmpty())
+        cut = (effect.at(0) & 2) && !(effect.at(0) & 1);
+#endif
     }
     return {{"modo", paths.isEmpty() ? ""
                      : cut           ? "recortar"
@@ -255,6 +317,9 @@ signals:
 // Decide before creating the window. A new process (--no-dbus) can still be
 // on Hyprland, and a Den theme can be present on another desktop.
 static bool hyprlandWindow() {
+#ifndef Q_OS_LINUX
+  return false;
+#else
   const auto platform = QGuiApplication::platformName();
   if (!platform.startsWith("wayland") && platform != "xcb")
     return false;
@@ -276,7 +341,35 @@ static bool hyprlandWindow() {
   const auto desktop = qEnvironmentVariable(
       "XDG_CURRENT_DESKTOP", qEnvironmentVariable("XDG_SESSION_DESKTOP"));
   return desktop.split(':').contains("Hyprland", Qt::CaseInsensitive);
+#endif
 }
+
+#ifdef Q_OS_MACOS
+// The Finder does not start a program again to open more with it. It sends an
+// event, and the first can come before there is a window.
+class OpenedFiles : public QObject {
+  bool eventFilter(QObject *target, QEvent *event) override {
+    if (event->type() != QEvent::FileOpen)
+      return QObject::eventFilter(target, event);
+    const auto path = static_cast<QFileOpenEvent *>(event)->file();
+    if (!path.isEmpty()) {
+      waiting << path;
+      deliver();
+    }
+    return true;
+  }
+
+public:
+  QStringList waiting;
+  Instance *instance = nullptr;
+  void deliver() {
+    if (!instance || waiting.isEmpty())
+      return;
+    instance->open(waiting);
+    waiting.clear();
+  }
+};
+#endif
 
 // Each request gets its own model, QML singletons and watchers. Keep the
 // image providers alive until the request's window has been destroyed.
@@ -287,6 +380,9 @@ class WindowContext : public QObject {
 public:
   QObject *controller = nullptr;
   explicit WindowContext(QObject *parent = nullptr) : QObject(parent) {}
+#ifndef Q_OS_LINUX
+  using ChooserRequest = QObject;
+#endif
   QQuickWindow *load(const QVariantMap &options, ChooserRequest *request = nullptr) {
     native.thumbs = new Thumbnails;
     native.thumbs->failed = [this](QString path) { emit native.failedThumbnail(path); };
@@ -297,7 +393,9 @@ public:
     ctx->setContextProperty("opcoes", options);
     if (request) {
       ctx->setContextProperty("chooser", request);
+#ifdef Q_OS_LINUX
       ctx->setContextProperty("pickerOptions", request->options());
+#endif
     }
     const QString prefix = "qrc:/qml/views/";
     QQmlComponent backend(&engine, QUrl(prefix + "App.qml"));
@@ -322,12 +420,18 @@ int launch(rust::Str input) {
   auto options = QJsonDocument::fromJson(QByteArray(input.data(), input.size()))
                      .object()
                      .toVariantMap();
+#ifdef Q_OS_LINUX
   if (options["hyprlandService"].toBool()) {
     QCoreApplication service(argc, argv);
     return hyprlandService(service);
   }
+#endif
   QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
   QGuiApplication app(argc, argv);
+#ifdef Q_OS_MACOS
+  OpenedFiles opened;
+  app.installEventFilter(&opened);
+#endif
   options["hyprland"] = hyprlandWindow();
   QGuiApplication::setApplicationName(name);
   QGuiApplication::setApplicationDisplayName("Fyzen Explorer");
@@ -347,7 +451,7 @@ int launch(rust::Str input) {
   QIcon::setFallbackThemeName("breeze-dark");
   if (QIcon::themeName().isEmpty() || QIcon::themeName() == "hicolor" ||
       app.platformName() == "offscreen" || app.platformName() == "minimal") {
-    for (auto theme : {"CyberKDE", "breeze-dark", "breeze", "Adwaita"}) {
+    for (auto theme : {"CyberKDE", "breeze-dark", "breeze", "Adwaita", "fyzen"}) {
       bool found = false;
       for (auto dir : QIcon::themeSearchPaths())
         if (QFile::exists(dir + "/" + theme + "/index.theme")) {
@@ -363,6 +467,7 @@ int launch(rust::Str input) {
   app.setWindowIcon(QIcon(":/assets/org.furarchy.FyzenExplorer.svg"));
   qmlRegisterType<FileModel>("Fyzen.Explorer", 1, 0, "FileModel");
   qmlRegisterType<Terminal>("Fyzen.Explorer", 1, 0, "Terminal");
+#ifdef Q_OS_LINUX
   if (portal) {
     app.setQuitOnLastWindowClosed(false);
     return runPortal(app, [options](ChooserRequest *request) {
@@ -384,12 +489,17 @@ int launch(rust::Str input) {
       window->requestActivate();
     });
   }
+#endif
   WindowContext ui;
   auto window = ui.load(options);
   if (!window)
     return 1;
   instance.controller = ui.controller;
   instance.window = window;
+#ifdef Q_OS_MACOS
+  opened.instance = &instance;
+  QTimer::singleShot(0, &opened, &OpenedFiles::deliver);
+#endif
   auto script = options["script"].toString();
   if (!script.isEmpty())
     QTimer::singleShot(1200, window, [window, script] {

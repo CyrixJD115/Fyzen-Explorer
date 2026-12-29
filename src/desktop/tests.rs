@@ -4,7 +4,6 @@ use std::{
     os::unix::fs::{PermissionsExt, symlink},
     process::Command,
 };
-use tempfile::tempdir;
 
 fn run(action: &str, args: Value) -> Value {
     call(action, &args).unwrap().unwrap()
@@ -12,7 +11,7 @@ fn run(action: &str, args: Value) -> Value {
 
 #[test]
 fn aggregate_totals_and_distinct_fields() {
-    let tmp = tempdir().unwrap();
+    let tmp = sys::scratch();
     let sub = tmp.path().join("items");
     fs::create_dir(&sub).unwrap();
     fs::write(sub.join("a.txt"), b"a").unwrap();
@@ -46,7 +45,7 @@ fn aggregate_totals_and_distinct_fields() {
 
 #[test]
 fn recursive_properties_do_not_follow_symlink_cycles() {
-    let tmp = tempdir().unwrap();
+    let tmp = sys::scratch();
     fs::write(tmp.path().join("doc"), "abc").unwrap();
     let link = tmp.path().join("self");
     symlink(".", &link).unwrap();
@@ -62,7 +61,7 @@ fn recursive_properties_do_not_follow_symlink_cycles() {
 
 #[test]
 fn preview_text_and_bounded_folder_sample() {
-    let tmp = tempdir().unwrap();
+    let tmp = sys::scratch();
     let path = tmp.path().join("doc.rs");
     fs::write(&path, format!("// αβγ\n{}", "x".repeat(300_000))).unwrap();
     let preview = run("previa", json!([path]));
@@ -84,7 +83,7 @@ fn preview_text_and_bounded_folder_sample() {
 
 #[test]
 fn special_files_never_block_a_preview() {
-    let tmp = tempdir().unwrap();
+    let tmp = sys::scratch();
     let pipe = tmp.path().join("pipe");
     nix::unistd::mkfifo(&pipe, nix::sys::stat::Mode::S_IRUSR).unwrap();
     assert_eq!(run("previa", json!([pipe]))["tipo"], "outro");
@@ -96,7 +95,7 @@ fn special_files_never_block_a_preview() {
 
 #[test]
 fn details_preserve_trash_metadata_and_localized_labels() {
-    let tmp = tempdir().unwrap();
+    let tmp = sys::scratch();
     let file = tmp.path().join("note.txt");
     fs::write(&file, [b'x'; 1024]).unwrap();
     let mut item = items::read(file.to_str().unwrap()).unwrap();
@@ -115,7 +114,7 @@ fn details_preserve_trash_metadata_and_localized_labels() {
 
 #[test]
 fn complete_relative_absolute_hidden_utf8_and_virtual_folders() {
-    let tmp = tempdir().unwrap();
+    let tmp = sys::scratch();
     let p = tmp.path();
     for dir in ["Álpha10", "Álpha2", ".invisible", "other"] {
         fs::create_dir(p.join(dir)).unwrap();
@@ -163,7 +162,7 @@ fn xdg_desktop_integration() {
         assert_xdg_fixture();
         return;
     }
-    let root = tempdir().unwrap();
+    let root = sys::scratch();
     let base = root.path();
     let config = base.join("config");
     let data = base.join("data");
@@ -409,7 +408,7 @@ fn assert_xdg_fixture() {
 
 #[test]
 fn hex_rows_and_media_detection() {
-    let tmp = tempdir().unwrap();
+    let tmp = sys::scratch();
     let file = tmp.path().join("data.bin");
     let mut bytes = vec![0u8; 2048];
     bytes[1] = 0xff;

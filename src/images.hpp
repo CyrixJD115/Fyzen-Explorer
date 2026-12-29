@@ -12,6 +12,12 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QUrlQuery>
+#include <QAbstractFileIconProvider>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <shlobj.h>
+#include <shobjidl.h>
+#endif
 
 // Use Qt's freedesktop theme lookup (including inherited icons and HiDPI).
 // Only this process gets a new search path when a local pack is selected.
@@ -43,7 +49,13 @@ public:
          QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation))
       roots.append(dir + "/icons");
     roots.append(QDir::homePath() + "/.icons");
+    // Fyzen's own, for systems that have none.
+    roots.append(":/icons");
     roots.removeDuplicates();
+#ifndef Q_OS_LINUX
+    desktop = "fyzen";
+    return;
+#endif
     // Wayland without a platform theme plugin often reports only hicolor.
     const auto config =
         QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
@@ -104,7 +116,10 @@ public:
   QPixmap requestPixmap(const QString &id, QSize *size,
                         const QSize &requested) override {
     const auto name = QUrl::fromPercentEncoding(id.section('?', 0, 0).toUtf8());
-    auto icon = QIcon::fromTheme(name);
+    // "file:" and a path: the picture the system gives that file or program.
+    auto icon = name.startsWith("file:")
+                    ? QAbstractFileIconProvider().icon(QFileInfo(name.mid(5)))
+                    : QIcon::fromTheme(name);
     if (icon.isNull())
       icon =
           QIcon::fromTheme(QUrlQuery(id.section('?', 1)).queryItemValue("g"));
@@ -128,6 +143,26 @@ public:
 class Thumbnails : public QQuickImageProvider {
   QMutex mutex;
   QColor bg, fg;
+#ifdef Q_OS_WIN
+  // What Explorer shows, or nothing for a kind that only has an icon.
+  static QImage ofShell(const QString &path, int side) {
+    const auto ready = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    const auto native = QDir::toNativeSeparators(path).toStdWString();
+    QImage image;
+    IShellItemImageFactory *item = nullptr;
+    if (SUCCEEDED(SHCreateItemFromParsingName(native.c_str(), nullptr, IID_PPV_ARGS(&item)))) {
+      HBITMAP bitmap = nullptr;
+      if (SUCCEEDED(item->GetImage({side, side}, SIIGBF_THUMBNAILONLY, &bitmap))) {
+        image = QImage::fromHBITMAP(bitmap);
+        DeleteObject(bitmap);
+      }
+      item->Release();
+    }
+    if (SUCCEEDED(ready))
+      CoUninitialize();
+    return image;
+  }
+#endif
   static QImage generate(const QFileInfo &info, int side) {
     const QString path = info.absoluteFilePath();
     const auto mime = QMimeDatabase().mimeTypeForFile(path).name();
@@ -142,6 +177,9 @@ class Thumbnails : public QQuickImageProvider {
         reader.setScaledSize(original.scaled(side, side, Qt::KeepAspectRatio));
       return reader.read();
     }
+#ifdef Q_OS_WIN
+    return ofShell(path, side);
+#endif
     QTemporaryDir dir;
     if (!dir.isValid())
       return {};
@@ -159,6 +197,11 @@ class Thumbnails : public QQuickImageProvider {
       }
       return p.exitCode() == 0 ? QImage(output) : QImage();
     };
+#ifdef Q_OS_MACOS
+    // Quick Look knows every kind that has a preview in the Finder.
+    output = dir.filePath(info.fileName() + ".png");
+    return render("/usr/bin/qlmanage", {"-t", "-s", scale, "-o", dir.path(), path});
+#endif
     if (mime == "application/pdf")
       return render("pdftoppm",
                     {"-png", "-singlefile", "-f", "1", "-l", "1", "-scale-to",

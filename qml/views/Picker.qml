@@ -34,13 +34,13 @@ Window {
             if (group.secao !== "locais" && group.secao !== "dispositivos") continue
             for (const entry of group.itens) {
                 const path = entry.caminho
-                if (path && path.startsWith("/") && !seen.has(path)) {
+                if (Ds.absoluto(path) && !seen.has(path)) {
                     seen.add(path)
                     result.push({path:path, name:entry.nome || path, icon:entry.icone || "drive-harddisk"})
                 }
             }
         }
-        if (!seen.has("/")) result.push({path:"/", name:"File system", icon:"drive-harddisk"})
+        if (!Ds.windows && !seen.has("/")) result.push({path:"/", name:"File system", icon:"drive-harddisk"})
         return result
     }
 

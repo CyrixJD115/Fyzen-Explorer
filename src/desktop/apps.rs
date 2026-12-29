@@ -71,7 +71,7 @@ pub fn templates() -> Vec<Value> {
     let mut result = Vec::new();
     let mut seen = HashSet::new();
     let folder = dirs::template_dir().unwrap_or_else(|| home().join("Templates"));
-    if folder.is_dir() && folder.canonicalize().ok() != home().canonicalize().ok() {
+    if folder.is_dir() && sys::real(&folder).ok() != home().canonicalize().ok() {
         let mut files: Vec<_> = fs::read_dir(folder)
             .into_iter()
             .flatten()
@@ -107,7 +107,7 @@ pub fn templates() -> Vec<Value> {
             let Some(url) = entry.get("URL") else {
                 continue;
             };
-            let Ok(src) = folder.join(url).canonicalize() else {
+            let Ok(src) = sys::real(&folder.join(url)) else {
                 continue;
             };
             if let Some(entry) = template(&src, Some(entry)) {
@@ -609,7 +609,7 @@ mod tests {
 
     #[test]
     fn service_constraints_and_argument_boundaries() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = sys::scratch();
         let service = dir.path().join("action.desktop");
         fs::write(
             &service,

@@ -49,7 +49,7 @@ Modal {
         width: parent.width; spacing: 18
         Icone {
             width: 54; height: width; colorir: 0
-            fonte: !sheet.chosen ? sheet.fallback : sheet.chosen.startsWith("/") ?
+            fonte: !sheet.chosen ? sheet.fallback : Ds.absoluto(sheet.chosen) ?
                 Native.iconFile(sheet.chosen) || sheet.fallback : "image://icone/" + encodeURIComponent(sheet.chosen)
         }
         Column {

@@ -327,7 +327,7 @@ mod tests {
 
     #[test]
     fn shipped_palettes_work_without_the_checkout_and_allow_local_overrides() {
-        let tmp = tempfile::tempdir().unwrap();
+        let tmp = crate::sys::scratch();
         for (name, accent) in [
             ("furarchy-aurora", "#3CF0B0"),
             ("furarchy-ember", "#FF8A3C"),
@@ -399,7 +399,7 @@ mod tests {
 
     #[test]
     fn watch_new_directories_and_atomic_replacements() {
-        let tmp = tempfile::tempdir().unwrap();
+        let tmp = crate::sys::scratch();
         let pack = tmp.path().join("new");
         let file = pack.join("colors.toml");
         assert_eq!(watch(std::slice::from_ref(&file)), [tmp.path()]);

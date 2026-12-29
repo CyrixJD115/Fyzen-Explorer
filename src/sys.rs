@@ -86,10 +86,31 @@ pub fn trash_is_private() -> bool {
 /// A path the way QML and the rest of the program write it.
 pub fn slashes(path: &str) -> String {
     if cfg!(windows) {
-        path.strip_prefix(r"\\?\").unwrap_or(path).replace('\\', "/")
+        plain(path).replace('\\', "/")
     } else {
         path.to_owned()
     }
+}
+/// Without the mark Windows puts in front of a path that it has resolved.
+fn plain(path: &str) -> std::borrow::Cow<'_, str> {
+    match path.strip_prefix(r"\\?\UNC\") {
+        Some(share) => format!(r"\\{share}").into(),
+        None => path.strip_prefix(r"\\?\").unwrap_or(path).into(),
+    }
+}
+/// Where a path really is, with every link followed.
+pub fn real(path: &Path) -> io::Result<PathBuf> {
+    let real = path.canonicalize()?;
+    if !cfg!(windows) {
+        return Ok(real);
+    }
+    Ok(real.to_str().map(|s| PathBuf::from(&*plain(s))).unwrap_or(real))
+}
+/// A folder for a test, under the name it really has. macOS keeps these behind
+/// a link, and Windows may shorten the name of the account.
+#[cfg(test)]
+pub fn scratch() -> tempfile::TempDir {
+    tempfile::tempdir_in(real(&env::temp_dir()).unwrap()).unwrap()
 }
 fn looks_like_a_path(s: &str) -> bool {
     let b = s.as_bytes();
@@ -234,7 +255,8 @@ mod tests {
     fn times_before_1970_keep_their_order() {
         let at = |secs: u64, nanos| time(Ok(UNIX_EPOCH - std::time::Duration::new(secs, nanos)));
         assert_eq!(at(1, 0), (-1, 0));
-        assert_eq!(at(0, 1), (-1, 999_999_999));
+        // Windows counts in steps of 100.
+        assert_eq!(at(0, 100), (-1, 999_999_900));
         assert_eq!(at(1, 500_000_000), (-2, 500_000_000));
     }
 }

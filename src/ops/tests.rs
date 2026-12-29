@@ -3,14 +3,14 @@
 use super::*;
 #[cfg(unix)]
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
-use tempfile::{TempDir, tempdir};
+use tempfile::TempDir;
 
 fn symlink(target: impl AsRef<Path>, link: impl AsRef<Path>) -> io::Result<()> {
     sys::symlink(target.as_ref(), link.as_ref())
 }
 
 fn fixture() -> (TempDir, Ops) {
-    let d = tempdir().unwrap();
+    let d = sys::scratch();
     let mut ops = Ops::default();
     ops.trash = Trash {
         home: d.path().join("house/Trash"),
@@ -647,7 +647,7 @@ fn nested_non_utf8_conflict_keeps_both_names() {
 #[ignore = "requires FYZEN_REFERENCE and Python + PyQt6"]
 fn python_reference_operations() {
     let reference = std::env::var("FYZEN_REFERENCE").expect("set FYZEN_REFERENCE");
-    let dir = tempdir().unwrap();
+    let dir = sys::scratch();
     let fixture = dir.path();
     let output=std::process::Command::new("python3")
         .args(["-B","-c",r#"

@@ -118,7 +118,7 @@ mod tests {
 
     #[test]
     fn a_text_file_has_a_program() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = sys::scratch();
         let file = dir.path().join("a.txt");
         fs::write(&file, "a").unwrap();
         let apps = for_path(file.to_str().unwrap());

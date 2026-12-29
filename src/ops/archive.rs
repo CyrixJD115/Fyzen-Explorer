@@ -240,7 +240,7 @@ fn execute(w: &Worker, cmd: &mut Command) -> io::Result<()> {
 // during extraction. Before publishing, reject special files and links that
 // would point outside the newly extracted tree when it is moved into place.
 fn validate_tree(w: &Worker, root: &Path, separate_roots: bool) -> io::Result<()> {
-    let resolved = root.canonicalize()?;
+    let resolved = sys::real(root)?;
     for entry in walkdir::WalkDir::new(root).min_depth(1).follow_links(false) {
         w.check()?;
         let entry = entry?;
@@ -259,7 +259,7 @@ fn validate_tree(w: &Worker, root: &Path, separate_roots: bool) -> io::Result<()
         } else {
             resolved.clone()
         };
-        if link.is_absolute() || !path.canonicalize().is_ok_and(|p| p.starts_with(&bound)) {
+        if link.is_absolute() || !sys::real(path).is_ok_and(|p| p.starts_with(&bound)) {
             return Err(err("Archive contains an unsafe or broken symbolic link"));
         }
     }
@@ -306,10 +306,10 @@ pub(super) fn run(w: &mut Worker, j: &Job) -> io::Result<()> {
         }
         target = free(&target);
         w.current(&target);
-        let dir = parent_of(&target)?.canonicalize()?;
+        let dir = sys::real(&parent_of(&target)?)?;
         let mut base = parent;
         for src in &j.paths {
-            if src.is_dir() && dir.starts_with(src.canonicalize()?) {
+            if src.is_dir() && dir.starts_with(sys::real(src)?) {
                 return Err(err(tr("erro.dentroDeSi")));
             }
             while !src.starts_with(base) {

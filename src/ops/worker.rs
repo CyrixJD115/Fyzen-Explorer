@@ -509,12 +509,9 @@ impl Worker {
             if !dest.is_absolute() || !dest.is_dir() {
                 return Err(err(tr("erro.naoExiste")));
             }
-            let dst = dest.canonicalize()?.join(name(src));
-            let src = src
-                .parent()
-                .ok_or_else(|| err("Invalid source"))?
-                .canonicalize()?
-                .join(name(src));
+            let dst = sys::real(dest)?.join(name(src));
+            let from = src.parent().ok_or_else(|| err("Invalid source"))?;
+            let src = sys::real(from)?.join(name(src));
             if src.to_str().is_none() || dst.to_str().is_none() {
                 return Err(err("The selected folder has a non-UTF-8 path"));
             }

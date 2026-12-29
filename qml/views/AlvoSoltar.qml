@@ -16,7 +16,7 @@ DropArea {
 
     function _checar(d) {
         const l = Ds.janela.caminhosDe(d)
-        return destino !== "" && l.length > 0 && !l.some(c => c === destino || c.substring(0, c.lastIndexOf("/")) === destino || destino.startsWith(c + "/"))
+        return destino !== "" && l.length > 0 && !l.some(c => c === destino || Ds.paiDe(c) === destino || Ds.dentroDe(destino, c))
     }
     onEntered: (d) => { _valido = _checar(d); acao = Ds.janela.acaoDoDrop(d); if (!_valido) d.accepted = false; moveu(d.x, d.y) }
     onPositionChanged: (d) => { acao = Ds.janela.acaoDoDrop(d); moveu(d.x, d.y) }

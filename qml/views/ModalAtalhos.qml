@@ -58,7 +58,7 @@ Modal {
                     Text { textFormat: Text.PlainText; x: 8; width: parent.width - 190; anchors.verticalCenter: parent.verticalCenter; text: Ds.t("at." + modelData); elide: Text.ElideRight; font.family: Tema.fTexto; font.pixelSize: 12; color: Tema.texto }
                     Chip {
                         anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
-                        texto: parent.grav ? Ds.t("at.gravando") : ((arquivos.atalhos || {})[modelData] || "—")
+                        texto: parent.grav ? Ds.t("at.gravando") : (Ds.tecla((arquivos.atalhos || {})[modelData]) || "—")
                         ativo: parent.grav; cor: parent.grav ? Tema.secundaria : Tema.destaque
                         onClicado: mt.gravando = parent.grav ? "" : modelData
                     }

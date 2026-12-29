@@ -25,9 +25,9 @@ Modal {
         const dir = destination.replace(/\/+$/, "")
         if (!needName) return dir || "/"
         const append = creating && !outputName.toLowerCase().endsWith(suffix)
-        return dir + "/" + outputName + (append ? suffix : "")
+        return dir.replace(/\/$/, "") + "/" + outputName + (append ? suffix : "")
     }
-    readonly property bool valid: destination.startsWith("/") && !destination.split("/").includes("..")
+    readonly property bool valid: Ds.absoluto(destination) && !destination.split("/").includes("..")
         && (!needName || (outputName.trim() !== "" && ![".", ".."].includes(outputName) && !outputName.includes("/")))
 
     function prepare(paths, next) {
@@ -150,7 +150,7 @@ Modal {
                 Botao {
                     id: browse
                     text: Ds.t("archive.browse"); height: folder.height; tamanho: 12
-                    onClicado: arquivos.escolherPasta(dialog.destination.startsWith("/") ? dialog.destination : "", "archiveDirectory", null)
+                    onClicado: arquivos.escolherPasta(Ds.absoluto(dialog.destination) ? dialog.destination : "", "archiveDirectory", null)
                 }
             }
         }

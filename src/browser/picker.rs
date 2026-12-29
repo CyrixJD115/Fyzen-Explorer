@@ -73,7 +73,7 @@ mod tests {
     use super::*;
     #[test]
     fn dialog_filters_keep_folders_and_handle_combined_rules() {
-        let tmp = tempfile::tempdir().unwrap();
+        let tmp = sys::scratch();
         let root = tmp.path().to_str().unwrap();
         for name in ["a.TXT", "b.png", "c.pdf", ".hidden.txt"] {
             fs::write(tmp.path().join(name), "").unwrap();
