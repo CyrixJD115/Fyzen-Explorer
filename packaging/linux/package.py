@@ -32,7 +32,7 @@ PLUGINS = ("platforms/libqxcb", "platforms/libqwayland", "platforms/libqoffscree
 # other libraries.
 SYSTEM = re.compile(r"ld-linux|lib(c|m|dl|rt|pthread|resolv|util|gcc_s|stdc\+\+|GL|GLX|EGL|OpenGL|GLdispatch|drm|gbm|X11|X11-xcb|Xext|Xrandr|"
                     r"Xrender|Xau|Xdmcp|xcb|xcb-(randr|render|shm|sync|xfixes|shape|xkb)|xkbcommon|wayland-.*|fontconfig|freetype|dbus-1|"
-                    r"glib-2\.0|gthread-2\.0|gobject-2\.0|gio-2\.0|z|zstd|bz2|systemd|apparmor|expat|selinux|cap|lzma|lz4|gcrypt|gpg-error|"
+                    r"glib-2\.0|gobject-2\.0|gio-2\.0|z|zstd|bz2|brotli(common|dec|enc)|systemd|apparmor|expat|selinux|cap|lzma|lz4|gcrypt|gpg-error|"
                     r"gtk-3|gdk-3|pango.*|harfbuzz|atk-1\.0|cairo.*|gdk_pixbuf-2\.0|pcre2-8|uuid)\.so")
 # Taken along in case the system lacks them. Its own come first.
 FALLBACK = re.compile(r"lib(xcb-.*|xkbcommon-x11|va|va-drm|pulse|bz2)\.so")

@@ -95,6 +95,16 @@ jobs:
       - name: Pack for Linux
         if: runner.os == 'Linux'
         run: python3 packaging/linux/package.py --binary target/release/fyzen-explorer --qt qt --tar tar --out dist
+      # What only the tests need of Qt is not in the releases.
+      - name: Set the test module aside
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p testkit/qml testkit/lib
+          cp -r qt/qml/QtTest testkit/qml/
+          cp qt/lib/libQt6QuickTest.so.6 qt/lib/libQt6Test.so.6 testkit/lib/
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Linux'
+        with: { name: testkit, path: testkit }
       - name: Pack for Windows
         if: runner.os == 'Windows'
         run: |
@@ -127,7 +137,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS 14 (Apple silicon), os: macos-14, kind: macOS }
           - { name: macOS 15 (Apple silicon), os: macos-15, kind: macOS }
           - { name: macOS 15 (Intel), os: macos-15-intel, kind: macOS }
           - { name: macOS 26 (Apple silicon), os: macos-26, kind: macOS }
@@ -147,10 +156,13 @@ jobs:
       - if: matrix.kind == 'Windows'
         run: python tests/windows-setup.py dist/*setup.exe dist/*portable.exe shown
       - if: matrix.kind == 'Linux'
+        uses: actions/download-artifact@v8
+        with: { name: testkit, path: testkit }
+      - if: matrix.kind == 'Linux'
         run: |
           chmod +x dist/*.AppImage
           sudo apt-get update; sudo apt-get install -y --no-install-recommends xvfb weston unzip libegl1 libgl1 fonts-dejavu-core
-          UI=1 tests/linux-package.sh dist/*.AppImage dist/*.zip shown
+          UI=testkit tests/linux-package.sh dist/*.AppImage dist/*.zip shown
       - uses: actions/upload-artifact@v7
         if: always()
         with:

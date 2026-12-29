@@ -29,10 +29,20 @@ cat >"$tmp/icon.svg" <<SVG
 SVG
 for size in 16 32 64 128 256 512 1024; do rsvg-convert -w $size "$tmp/icon.svg" -o "$tmp/$size.png"; done
 python3 - "$tmp" "$here/fyzen.icns" <<'PY'
-import struct, sys
+import struct, subprocess, sys
 folder, out = sys.argv[1:]
-kinds = [("icp4", 16), ("icp5", 32), ("ic11", 32), ("ic12", 64), ("ic07", 128), ("ic13", 256), ("ic08", 256), ("ic14", 512), ("ic09", 512), ("ic10", 1024)]
+kinds = [("ic11", 32), ("ic12", 64), ("ic07", 128), ("ic13", 256), ("ic08", 256), ("ic14", 512), ("ic09", 512), ("ic10", 1024)]
 body = b""
+# The two smallest as channels. As PNG the Finder draws noise.
+for kind, size in (("ic04", 16), ("ic05", 32)):
+    rgba = subprocess.run(["magick", f"{folder}/{size}.png", "-depth", "8", "RGBA:-"], check=True, capture_output=True).stdout
+    data = b"ARGB"
+    for channel in (3, 0, 1, 2):
+        plane = rgba[channel::4]
+        for at in range(0, len(plane), 128):  # stretches that do not repeat
+            part = plane[at:at + 128]
+            data += bytes([len(part) - 1]) + part
+    body += kind.encode() + struct.pack(">I", len(data) + 8) + data
 for kind, size in kinds:
     data = open(f"{folder}/{size}.png", "rb").read()
     body += kind.encode() + struct.pack(">I", len(data) + 8) + data
