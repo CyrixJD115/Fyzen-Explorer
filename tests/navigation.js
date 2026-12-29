@@ -2,6 +2,8 @@
 const tab = arquivos.aba, base = tab.caminho, menu = janela.contextMenu
 if (!base.endsWith("/fyzen-menu-fixture")) throw Error("Run menus.sh in a private home")
 const events = Qt.createQmlObject("import QtTest; TestEvent {}", janela.contentItem)
+// Windows shows paths its own way.
+const shown = path => Qt.platform.os === "windows" ? path.replace(/\//g, "\\") : path
 function check(ok, message) { if (!ok) throw Error(message) }
 function find(item, match) {
     if (match(item)) return item
@@ -49,7 +51,7 @@ const steps = [
         const p = last.mapToItem(location, 0, 0)
         check(p.x >= 0 && p.x + last.width <= location.width, "current folder clipped")
         click(last)
-        check(janela.activeFocusItem.selectedText === tab.caminho, "click to edit path")
+        check(janela.activeFocusItem.selectedText === shown(tab.caminho), "click to edit path")
         key(Qt.Key_Escape)
         click(named("parentFolders"))
     },
@@ -57,7 +59,7 @@ const steps = [
     () => {
         check(tab.caminho === base, "parent navigation")
         click(location, location.width - 16)
-        check(janela.activeFocusItem.selectedText === base, "empty path area")
+        check(janela.activeFocusItem.selectedText === shown(base), "empty path area")
         key(Qt.Key_F, Qt.ControlModifier)
         check(search.activeFocus, "search shortcut")
     },

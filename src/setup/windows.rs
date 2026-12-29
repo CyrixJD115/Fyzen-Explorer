@@ -89,7 +89,7 @@ fn swap(folder: &Path, new: &Path, old: &Path, before: &[PathBuf], list: &[(Path
     let result = (|| {
         let mut go = |a: PathBuf, b: PathBuf| {
             fs::create_dir_all(b.parent().unwrap_or(folder))?;
-            fs::rename(&a, &b)?;
+            sys::patiently(|| fs::rename(&a, &b))?;
             moved.push((a, b));
             io::Result::Ok(())
         };

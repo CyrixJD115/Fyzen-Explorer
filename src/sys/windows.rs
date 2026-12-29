@@ -261,7 +261,7 @@ pub fn read_at(file: &File, buf: &mut [u8], at: u64) -> io::Result<usize> {
 pub fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
     let (from, to) = (wide(from), wide(to));
     // SAFETY: both names end with a zero.
-    unsafe { MoveFileExW(PCWSTR(from.as_ptr()), PCWSTR(to.as_ptr()), MOVE_FILE_FLAGS(0)) }.map_err(failed)
+    super::patiently(|| unsafe { MoveFileExW(PCWSTR(from.as_ptr()), PCWSTR(to.as_ptr()), MOVE_FILE_FLAGS(0)) }.map_err(failed))
 }
 pub fn exchange(a: &Path, b: &Path) -> io::Result<()> {
     super::swap_in_steps(a, b)

@@ -23,7 +23,7 @@ pub fn theme_dir() -> PathBuf {
     base().join("cyberkde")
 }
 fn read(path: &Path) -> Value {
-    fs::read(path)
+    crate::sys::patiently(|| fs::read(path))
         .ok()
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
         .filter(Value::is_object)
@@ -48,7 +48,15 @@ fn write_config(name: &str, value: &Value) -> io::Result<()> {
     let file = NamedTempFile::new_in(&dir)?;
     serde_json::to_writer_pretty(&file, value)?;
     file.as_file().sync_all()?;
-    file.persist(dir.join(name))?;
+    let target = dir.join(name);
+    let mut kept = Some(file);
+    crate::sys::patiently(|| match kept.take().expect("the file comes back with every error").persist(&target) {
+        Ok(_) => Ok(()),
+        Err(e) => {
+            kept = Some(e.file);
+            Err(e.error)
+        }
+    })?;
     Ok(())
 }
 

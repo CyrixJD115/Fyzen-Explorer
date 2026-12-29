@@ -129,6 +129,13 @@ def motion(case):
 
 
 def live(case):
+    if WINDOWS or case.options.runner:
+        # The test types commands of a Unix shell.
+        bash = Path(r"C:\Program Files\Git\bin\bash.exe")
+        if not bash.is_file():
+            print("skipped live: Git Bash is not here")
+            return
+        os.environ["FYZEN_SHELL"] = str(bash)
     for view in ("stacks", "list", "grid", "racks"):
         # It turns motion off along the way.
         shutil.rmtree(case.dir / "profile", ignore_errors=True)

@@ -190,6 +190,23 @@ pub fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
     cmd
 }
 
+/// On Windows a file that was just written may be held by a scanner or an index
+/// for a moment, and cannot be moved then. Ask again before giving up.
+pub fn patiently<T>(mut attempt: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    // Access is denied, sharing violation, lock violation
+    const HELD: [Option<i32>; 3] = [Some(5), Some(32), Some(33)];
+    let mut tries = if cfg!(windows) { 12 } else { 0 };
+    loop {
+        match attempt() {
+            Err(e) if tries > 0 && HELD.contains(&e.raw_os_error()) => {
+                tries -= 1;
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            done => return done,
+        }
+    }
+}
+
 /// Sixteen bytes that nobody can guess, in hex.
 pub fn random_id() -> io::Result<String> {
     let mut bytes = [0u8; 16];
