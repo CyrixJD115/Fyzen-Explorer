@@ -29,6 +29,7 @@ class Case:
         self.dir = Path(tempfile.mkdtemp(prefix=f"fyzen-{name}-")).resolve()
         self.home = self.dir / "home"
         self.home.mkdir()
+        self.env = {}
 
     def still(self):
         """Turn motion off, as in Fyzen's own settings."""
@@ -55,6 +56,7 @@ class Case:
             FYZEN_DEVICES=str(devices),
             QT_FORCE_STDERR_LOGGING="1",
             HISTFILE=os.devnull,
+            **self.env,
         )
         if not self.options.show:
             env.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
@@ -135,7 +137,7 @@ def live(case):
         if not bash.is_file():
             print("skipped live: Git Bash is not here")
             return
-        os.environ["FYZEN_SHELL"] = str(bash)
+        case.env["FYZEN_SHELL"] = str(bash)
     for view in ("stacks", "list", "grid", "racks"):
         # It turns motion off along the way.
         shutil.rmtree(case.dir / "profile", ignore_errors=True)
