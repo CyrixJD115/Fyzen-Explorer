@@ -9,8 +9,15 @@ use std::{
 };
 use worker::Worker;
 
-/// macOS and Windows bring bsdtar along, under the name of tar.
-fn bsdtar() -> PathBuf {
+/// Releases carry one of their own. macOS and Windows bring bsdtar along, but
+/// that of Windows cannot handle every name.
+pub(super) fn bsdtar() -> PathBuf {
+    let own = std::env::current_exe().map(|p| p.with_file_name(if cfg!(windows) { "bsdtar.exe" } else { "bsdtar" }));
+    if let Ok(own) = own
+        && own.is_file()
+    {
+        return own;
+    }
     if cfg!(windows) {
         let system = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
         return Path::new(&system).join("System32").join("tar.exe");

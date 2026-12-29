@@ -172,21 +172,28 @@ Window {
                 Image {
                     anchors.fill: parent
                     source: "qrc:/assets/org.furarchy.FyzenExplorer.svg"; sourceSize: Qt.size(380, 380)
-                    opacity: 0.14 + 0.05 * Math.sin(janela.clock / 420)
+                    opacity: 0.24 + 0.06 * Math.sin(janela.clock / 420)
                 }
-                Image {
-                    id: solid
-                    anchors.fill: parent
-                    source: "qrc:/assets/org.furarchy.FyzenExplorer.svg"; sourceSize: Qt.size(380, 380)
+                Item {
+                    // Without a graphics card it grows as a whole.
+                    y: Tema.efeitos ? 0 : parent.height - height
+                    width: parent.width; height: Tema.efeitos ? parent.height : parent.height * mark.part
+                    clip: !Tema.efeitos
                     visible: mark.part > 0
-                    layer.enabled: writing.camada
-                    layer.effect: writing.efeito
+                    Image {
+                        anchors.bottom: parent.bottom
+                        width: mark.width; height: mark.height
+                        source: "qrc:/assets/org.furarchy.FyzenExplorer.svg"; sourceSize: Qt.size(380, 380)
+                        layer.enabled: writing.camada
+                        layer.effect: writing.efeito
+                    }
                 }
                 Digital {
                     id: writing
                     anchors.fill: parent
                     progresso: mark.part; tempo: janela.clock; apagar: janela.removing; celula: 9; nome: "Fyzen Explorer"
                     leitura: false
+                    visible: Tema.efeitos
                 }
             }
             Column {

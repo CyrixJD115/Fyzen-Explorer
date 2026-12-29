@@ -78,6 +78,12 @@ fn bounded_command(program: &str) -> std::process::Command {
 /// Start a program that has nothing more to do with this window.
 #[cfg(not(target_os = "macos"))]
 fn detached(cmd: &mut std::process::Command) -> Reply {
+    // These are about Fyzen's own file, not about the program that starts.
+    if cfg!(target_os = "linux") && std::env::var_os("APPIMAGE").is_some() {
+        for name in ["APPIMAGE", "APPDIR", "ARGV0", "OWD"] {
+            cmd.env_remove(name);
+        }
+    }
     let mut child = sys::detach(cmd)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())

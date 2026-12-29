@@ -96,6 +96,10 @@ fn write_all(from: &Path, to: &Path, list: &[(PathBuf, u64)]) -> io::Result<()> 
                 sys::symlink(&fs::read_link(&source)?, &target)?;
             } else {
                 fs::copy(&source, &target)?;
+                // Whoever runs setup has let macOS open these very files. The
+                // copy is a new file, and not one from the internet.
+                #[cfg(target_os = "macos")]
+                let _ = xattr::remove(&target, "com.apple.quarantine");
             }
             tell.next(name, *size);
         }

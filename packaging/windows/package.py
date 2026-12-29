@@ -25,6 +25,13 @@ def bundle(args, out):
     shutil.copy(args.binary, exe)
     run(*args.runner, args.qt / "bin/windeployqt.exe", "--release", "--qmldir", ROOT / "qml", "--no-translations",
         "--no-opengl-sw", "--no-compiler-runtime", "--no-system-d3d-compiler", "--no-system-dxc-compiler", "--verbose", "0", exe)
+    if args.tar:
+        shutil.copy(args.tar / "bsdtar.exe", out)
+        more = "bsdtar of libarchive (BSD-2-Clause, see libarchive.txt), with zlib, bzip2, liblzma and zstd"
+        common.licenses(out / "licenses", "x86_64-pc-windows-msvc", more=more)
+        shutil.copy(args.tar / "libarchive.txt", out / "licenses")
+    else:
+        common.licenses(out / "licenses", "x86_64-pc-windows-msvc")
     common.prune_qml(out / "qml")
     for style in common.STYLES:
         for part in ("", "StyleImpl"):
@@ -39,7 +46,6 @@ def bundle(args, out):
         found = sorted(glob.glob(os.path.join(os.environ["VCToolsRedistDir"], "x64", "Microsoft.VC*.CRT")))
         for name in RUNTIME:
             shutil.copy(os.path.join(found[-1], name), out)
-    common.licenses(out / "licenses", "x86_64-pc-windows-msvc")
     common.size(out)
 
 
@@ -48,6 +54,7 @@ def main():
     parser.add_argument("--binary", type=pathlib.Path, required=True)
     parser.add_argument("--qt", type=pathlib.Path, required=True)
     parser.add_argument("--out", type=pathlib.Path, required=True)
+    parser.add_argument("--tar", type=pathlib.Path, help="folder made by build-tar.py")
     parser.add_argument("--runtime", type=pathlib.Path)
     parser.add_argument("--runner", action="append", default=[])
     parser.add_argument("--triple", default="x86_64-pc-windows-msvc")

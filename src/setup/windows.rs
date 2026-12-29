@@ -1,7 +1,7 @@
 //! On Windows Fyzen goes into a folder of the user's own, so nobody has to ask
 //! an administrator. The Start menu and the list of programs learn about it.
 use super::*;
-use std::{collections::HashSet, os::windows::process::CommandExt, path::Component, process::Command};
+use std::{collections::HashSet, os::windows::process::CommandExt, path::Component, process::{Command, Stdio}};
 use sys::windows::{failed, wide_text};
 use windows::{
     Win32::{
@@ -63,7 +63,7 @@ pub fn install(choice: &Choice) -> io::Result<PathBuf> {
         }
     }
     let mut list = files(&from)?;
-    list.retain(|(name, _)| name != Path::new(LIST) && !name.starts_with(".fyzen-old"));
+    list.retain(|(name, _)| name != Path::new(LIST) && !name.to_string_lossy().starts_with(".fyzen-"));
     let same = sys::real(&from).ok() == sys::real(&folder).ok();
     if !same {
         fs::create_dir_all(&folder)?;
@@ -72,7 +72,7 @@ pub fn install(choice: &Choice) -> io::Result<PathBuf> {
         let before = listed(&folder);
         let result = swap(&folder, &new, &old, &before, &list);
         let _ = fs::remove_dir_all(&new);
-        clear(&old, None);
+        clear(&folder, false);
         result?;
         let names: Vec<_> = list.iter().map(|f| sys::slashes(&f.0.to_string_lossy())).collect();
         fs::write(folder.join(LIST), json!({"version": VERSION, "files": names}).to_string())?;
@@ -112,23 +112,44 @@ fn swap(folder: &Path, new: &Path, old: &Path, before: &[PathBuf], list: &[(Path
     }
     result
 }
-/// Delete a folder of old files. Some may still run, so let the system's own
-/// shell try again until they have ended. The folder around it goes if empty.
-fn clear(old: &Path, around: Option<&Path>) {
-    let gone = !old.exists() || fs::remove_dir_all(old).is_ok();
-    let gone = gone && around.is_none_or(|p| !p.exists() || fs::remove_dir(p).is_ok());
-    if gone {
+/// Delete the old files. Some may still run, so let the system's own shell try
+/// again until they have ended. If it was all, the empty folder goes as well.
+fn clear(folder: &Path, all: bool) {
+    let mut left = false;
+    for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+        if entry.file_name().to_string_lossy().starts_with(".fyzen-old-") {
+            left |= fs::remove_dir_all(entry.path()).is_err();
+        }
+    }
+    if !left {
+        if all {
+            let _ = fs::remove_dir(folder);
+        }
         return;
     }
+    // The path goes in by a variable, so none of its characters means anything.
+    const SCRIPT: &str = "@echo off\r\n\
+        for /l %%i in (1,1,600) do if exist \"%FYZEN_AT%\\.fyzen-old-*\" (\r\n\
+        ping -n 2 127.0.0.1 >nul\r\n\
+        for /d %%d in (\"%FYZEN_AT%\\.fyzen-old-*\") do rd /s /q \"%%d\" 2>nul\r\n\
+        )\r\n\
+        if %FYZEN_ALL%==1 rd \"%FYZEN_AT%\" 2>nul\r\n\
+        (goto) 2>nul & del \"%~f0\"\r\n";
     const NO_WINDOW: u32 = 0x0800_0000;
-    let mut cmd = Command::new("cmd.exe");
-    // The paths go in by variables, so none of their characters means anything.
-    cmd.env("FYZEN_OLD", old.to_string_lossy().replace('/', "\\"))
-        .env("FYZEN_AROUND", around.unwrap_or(old).to_string_lossy().replace('/', "\\"))
-        .current_dir(std::env::temp_dir())
-        .raw_arg(r#"/d /c "for /l %i in (1,1,60) do @if exist "%FYZEN_AROUND%" (ping -n 2 127.0.0.1 >nul & rd /s /q "%FYZEN_OLD%" 2>nul & rd "%FYZEN_AROUND%" 2>nul)""#)
-        .creation_flags(NO_WINDOW);
-    let _ = cmd.spawn();
+    let temp = std::env::temp_dir();
+    let Ok(id) = sys::random_id() else { return };
+    let script = temp.join(format!("fyzen-{id}.cmd"));
+    if fs::write(&script, SCRIPT).is_ok() {
+        let _ = Command::new(&script)
+            .env("FYZEN_AT", folder.to_string_lossy().replace('/', "\\"))
+            .env("FYZEN_ALL", if all { "1" } else { "0" })
+            .current_dir(temp)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(NO_WINDOW)
+            .spawn();
+    }
 }
 
 pub fn remove() -> io::Result<()> {
@@ -168,7 +189,7 @@ pub fn remove() -> io::Result<()> {
     }
     drop_key(ENTRY);
     changed();
-    clear(&old, Some(&folder));
+    clear(&folder, true);
     Ok(())
 }
 pub fn open(folder: &Path) -> io::Result<()> {

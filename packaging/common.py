@@ -21,9 +21,9 @@ def version():
     return re.search(r'^version = "(.+)"', (ROOT / "Cargo.toml").read_text(), re.M)[1]
 
 
-def licenses(out, *targets):
-    more = [a for t in targets for a in ("--target", t)]
-    run(sys.executable, ROOT / "packaging/licenses.py", out, "--qt", QT, *more)
+def licenses(out, *targets, more=""):
+    targets = [a for t in targets for a in ("--target", t)]
+    run(sys.executable, ROOT / "packaging/licenses.py", out, "--qt", QT, "--more", more, *targets)
 
 
 def remove(path):
@@ -47,9 +47,17 @@ def prune_qml(folder):
     for style in STYLES:
         remove(controls / style)
     remove(folder / "QtQuick/NativeStyle")
+    for style in STYLES:
+        remove(folder / "QtQuick/Dialogs/quickimpl/qml" / f"+{style}")
     for path in list(folder.rglob("*")):
         if path.suffix in (".qmltypes", ".debug", ".pdb") or path.name == "designer" or path.name.endswith(".dSYM"):
             remove(path)
+
+
+def libraries(path):
+    """The libraries an ELF file asks for by name."""
+    text = subprocess.run(["readelf", "-d", str(path)], check=True, capture_output=True, text=True, env=env(LC_ALL="C")).stdout
+    return re.findall(r"\(NEEDED\).*\[(.+)\]", text)
 
 
 def size(folder):

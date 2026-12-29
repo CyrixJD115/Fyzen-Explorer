@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key><string>org.furarchy.FyzenExplorer</string>
+	<key>CFBundleName</key><string>Fyzen Explorer</string>
+	<key>CFBundleDisplayName</key><string>Fyzen Explorer</string>
+	<key>CFBundleExecutable</key><string>fyzen-explorer</string>
+	<key>CFBundleIconFile</key><string>fyzen</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleShortVersionString</key><string>@VERSION@</string>
+	<key>CFBundleVersion</key><string>@VERSION@</string>
+	<key>LSMinimumSystemVersion</key><string>@MINIMUM@</string>
+	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+	<key>NSHumanReadableCopyright</key><string>CyrixJD115 and contributors. GPL-3.0-or-later.</string>
+	<key>NSPrincipalClass</key><string>NSApplication</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSSupportsAutomaticGraphicsSwitching</key><true/>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key><string>Folder</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>Alternate</string>
+			<key>LSItemContentTypes</key><array><string>public.folder</string><string>public.volume</string></array>
+		</dict>
+	</array>
+	<key>NSDesktopFolderUsageDescription</key><string>Fyzen Explorer shows and changes the files on your desktop.</string>
+	<key>NSDocumentsFolderUsageDescription</key><string>Fyzen Explorer shows and changes the files in your documents.</string>
+	<key>NSDownloadsFolderUsageDescription</key><string>Fyzen Explorer shows and changes the files in your downloads.</string>
+	<key>NSRemovableVolumesUsageDescription</key><string>Fyzen Explorer shows and changes the files on this drive.</string>
+	<key>NSNetworkVolumesUsageDescription</key><string>Fyzen Explorer shows and changes the files on this server.</string>
+	<key>NSAppleEventsUsageDescription</key><string>Fyzen Explorer asks the Finder to show items and to empty the trash.</string>
+</dict>
+</plist>

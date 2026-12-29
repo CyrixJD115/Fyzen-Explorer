@@ -4,3 +4,7 @@ target/
 *.qmlc
 .DS_Store
 __pycache__/
+/qt/
+/tar/
+/pictures/
+/shown/

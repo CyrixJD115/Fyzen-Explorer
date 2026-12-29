@@ -134,6 +134,8 @@ void Terminal::start(const QString &dir) {
   env.insert("PWD", dir);
   env.remove("LINES");
   env.remove("COLUMNS");
+  for (const auto *name : {"APPIMAGE", "APPDIR", "ARGV0", "OWD"})
+    env.remove(name);
   shell.setProcessEnvironment(env);
   shell.setWorkingDirectory(dir);
   shell.setProcessChannelMode(QProcess::ForwardedChannels);

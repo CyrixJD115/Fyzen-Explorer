@@ -163,7 +163,7 @@ fn allow(file: &File, sid: PSID, is_folder: bool) -> io::Result<()> {
     }
 }
 pub(super) fn restore(path: &Path, stamp: &Stamp, before: &Before) -> io::Result<()> {
-    let file = open_as(path, (FILE_READ_ATTRIBUTES | WRITE_OWNER | WRITE_DAC).0)?;
+    let file = open_as(path, (FILE_READ_ATTRIBUTES | READ_CONTROL | WRITE_OWNER | WRITE_DAC).0)?;
     if !stamp.same(&Stamp::open(&file)?) {
         return Err(err(tr("erro.desfazerModificado")));
     }

@@ -89,7 +89,7 @@ const steps = [
         click(view)
     },
     () => {
-        check(menu.itens[0].texto.includes("✓") && menu.itens[1].atalho === arquivos.atalhos.visaoLista, "view state")
+        check(menu.itens[0].texto.includes("✓") && (Qt.platform.os === "osx" ? menu.itens[1].atalho.startsWith("⌘") : menu.itens[1].atalho === arquivos.atalhos.visaoLista), "view state")
         choose("LIST")
         check(tab.visao === "lista" && !group.visible, "list view")
     },

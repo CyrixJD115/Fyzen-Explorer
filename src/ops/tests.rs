@@ -717,7 +717,7 @@ fn unsafe_archive_paths_do_not_escape_staging() {
     let (d, mut ops) = fixture();
     let p = d.path().join("unsafe.tar");
     fs::write(d.path().join("file"), "payload").unwrap();
-    let result = std::process::Command::new("bsdtar")
+    let result = std::process::Command::new(archive::bsdtar())
         .current_dir(d.path())
         .args(["-cf", "unsafe.tar", "-s", "|file|../outside|", "file"])
         .status()

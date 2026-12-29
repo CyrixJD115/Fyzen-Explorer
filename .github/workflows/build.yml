@@ -2,18 +2,22 @@ name: Build and test
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 env:
   CARGO_TERM_COLOR: always
   QT_VERSION: 6.12.1
+defaults:
+  run:
+    shell: bash
 jobs:
-  test:
+  build:
     strategy:
       fail-fast: false
       matrix:
@@ -24,12 +28,9 @@ jobs:
           - { name: Windows, os: windows-2022 }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
         id: qt
         with:
           path: qt
@@ -37,17 +38,37 @@ jobs:
       - if: steps.qt.outputs.cache-hit != 'true'
         run: python3 packaging/get-qt.py qt --version "$QT_VERSION"
       - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            packaging/windows/stub
       - name: Libraries for building
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgl-dev libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libglib2.0-0 libarchive-tools zstd
+          sudo apt-get install -y --no-install-recommends cmake patchelf squashfs-tools xvfb weston zstd unzip \
+            libgl-dev libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libglib2.0-0 \
+            zlib1g-dev libbz2-dev liblzma-dev libzstd-dev \
+            libxcb-cursor0 libxcb-icccm4 libxcb-util1 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xkb1 \
+            libxkbcommon-x11-0 libva2 libva-drm2 libpulse0
+      - uses: actions/cache@v6
+        id: tar
+        if: runner.os != 'macOS'
+        with:
+          path: tar
+          key: tar-${{ matrix.os }}-${{ hashFiles('packaging/build-tar.py') }}
+      - if: runner.os != 'macOS' && steps.tar.outputs.cache-hit != 'true'
+        run: python3 packaging/build-tar.py tar
       - name: Say where Qt is
         run: |
           dir=$(python3 -c "import os; print(os.path.abspath('qt').replace(os.sep, '/'))")
           echo "FYZEN_QT=$dir" >> "$GITHUB_ENV"
           echo "FYZEN_VENDORED=1" >> "$GITHUB_ENV"
           if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$dir/bin" >> "$GITHUB_PATH"; fi
+          for folder in target/debug/deps target/release; do
+            mkdir -p $folder
+            if [ -d tar ]; then cp tar/bsdtar* $folder/; fi
+          done
       - run: cargo test --locked
       - run: cargo build --release --locked
       - name: Drive the window
@@ -55,9 +76,128 @@ jobs:
       - name: Pictures
         if: always()
         run: python3 tests/pictures.py pictures
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: pictures-${{ matrix.os }}
           path: pictures
           if-no-files-found: ignore
+
+      - name: Pack for Linux
+        if: runner.os == 'Linux'
+        run: python3 packaging/linux/package.py --binary target/release/fyzen-explorer --qt qt --tar tar --out dist
+      - name: Pack for Windows
+        if: runner.os == 'Windows'
+        run: |
+          vs=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -property installationPath)
+          redist=$(cygpath -u "$vs")/VC/Redist/MSVC
+          export VCToolsRedistDir=$(cygpath -w "$redist/$(ls "$redist" | grep '^14' | sort -V | tail -1)")
+          python3 packaging/windows/package.py --binary target/release/fyzen-explorer.exe --qt qt --tar tar --out dist
+      - name: Pack for macOS
+        if: matrix.os == 'macos-15'
+        run: |
+          rustup target add x86_64-apple-darwin
+          cargo build --release --locked --target x86_64-apple-darwin
+          python3 -m venv "$RUNNER_TEMP/venv"; source "$RUNNER_TEMP/venv/bin/activate"
+          pip install --quiet dmgbuild==1.6.7
+          python3 packaging/macos/package.py --binary target/release/fyzen-explorer \
+            --binary target/x86_64-apple-darwin/release/fyzen-explorer --qt qt --out dist
+      - uses: actions/upload-artifact@v7
+        if: matrix.os != 'macos-15-intel'
+        with:
+          name: release-${{ runner.os }}
+          path: dist/Fyzen-Explorer-*
+          if-no-files-found: error
+          compression-level: 0
+
+  # The very files of the release, on systems that did not build them.
+  install:
+    needs: build
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS 14 (Apple silicon), os: macos-14, kind: macOS }
+          - { name: macOS 15 (Apple silicon), os: macos-15, kind: macOS }
+          - { name: macOS 15 (Intel), os: macos-15-intel, kind: macOS }
+          - { name: macOS 26 (Apple silicon), os: macos-26, kind: macOS }
+          - { name: Windows Server 2022, os: windows-2022, kind: Windows }
+          - { name: Windows Server 2025, os: windows-2025, kind: Windows }
+          - { name: Windows 11 on Arm, os: windows-11-arm, kind: Windows }
+          - { name: Ubuntu 22.04, os: ubuntu-22.04, kind: Linux }
+          - { name: Ubuntu 24.04, os: ubuntu-24.04, kind: Linux }
+    name: Install on ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: "release-${{ matrix.kind }}", path: dist }
+      - if: matrix.kind == 'macOS'
+        run: tests/macos-package.sh dist/*.dmg dist/*.pkg shown
+      - if: matrix.kind == 'Windows'
+        run: python tests/windows-setup.py dist/*setup.exe dist/*portable.exe shown
+      - if: matrix.kind == 'Linux'
+        run: |
+          chmod +x dist/*.AppImage
+          sudo apt-get update; sudo apt-get install -y --no-install-recommends xvfb weston unzip libegl1 libgl1 fonts-dejavu-core
+          UI=1 tests/linux-package.sh dist/*.AppImage dist/*.zip shown
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shown-${{ matrix.os }}
+          path: |
+            shown/*.png
+          if-no-files-found: ignore
+
+  distributions:
+    needs: build
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "debian:12", get: "apt-get update && apt-get install -y --no-install-recommends unzip python3 xvfb weston libegl1 libgl1 libfontconfig1 libdbus-1-3 libglib2.0-0 libxkbcommon0 fonts-dejavu-core" }
+          - { image: "fedora:latest", get: "dnf install -y unzip python3 xorg-x11-server-Xvfb weston mesa-libEGL mesa-libGL mesa-dri-drivers fontconfig dbus-libs glib2 libxkbcommon dejavu-sans-fonts" }
+          - { image: "archlinux:latest", get: "pacman -Syu --noconfirm unzip python xorg-server-xvfb weston mesa libglvnd fontconfig dbus glib2 libxkbcommon ttf-dejavu" }
+          - { image: "opensuse/tumbleweed", get: "zypper -n install unzip python3 xorg-x11-server-Xvfb weston Mesa-libEGL1 Mesa-libGL1 Mesa-dri fontconfig libdbus-1-3 libglib-2_0-0 libxkbcommon0 dejavu-fonts gawk findutils" }
+    name: Start on ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: release-Linux, path: dist }
+      - name: Test
+        run: |
+          chmod +x dist/*.AppImage
+          docker run --rm -v "$PWD:/work" -w /work ${{ matrix.image }} sh -c '${{ matrix.get }} >/dev/null 2>&1; tests/linux-package.sh dist/*.AppImage dist/*.zip shown'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shown-${{ strategy.job-index }}
+          path: shown/*.png
+          if-no-files-found: ignore
+
+  release:
+    needs: [build, install, distributions]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { pattern: "release-*", path: dist, merge-multiple: true }
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          cd dist
+          ls -l
+          for kind in linux-x86_64.AppImage linux-x86_64.zip macos-universal.dmg macos-universal.pkg windows-x64-setup.exe windows-x64-portable.exe; do
+            test -s "Fyzen-Explorer-$version-$kind"
+          done
+          sha256sum Fyzen-Explorer-* > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Fyzen Explorer $version" \
+            --notes-file "../packaging/notes/$version.md" Fyzen-Explorer-* SHA256SUMS.txt

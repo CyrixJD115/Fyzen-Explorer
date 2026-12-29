@@ -17,6 +17,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileSystemWatcher>
+#include <QElapsedTimer>
+#include <QFileInfo>
 #include <QFileOpenEvent>
 #include <QFontDatabase>
 #include <QGuiApplication>
@@ -344,6 +346,19 @@ static bool hyprlandWindow() {
 #endif
 }
 
+#ifdef Q_OS_LINUX
+#include <dlfcn.h>
+// Releases bring libraries along that some systems lack. That of the system
+// comes first, since it fits the rest of the system. What is loaded here is
+// found under its name when a plugin asks for it.
+static void loadMissing() {
+  QDir folder(QFileInfo(QFile::symLinkTarget("/proc/self/exe")).path() + "/lib/fallback");
+  for (const auto &name : folder.entryList({"*.so*"}, QDir::Files))
+    if (!dlopen(name.toLocal8Bit().constData(), RTLD_LAZY | RTLD_GLOBAL))
+      dlopen(QFile::encodeName(folder.filePath(name)).constData(), RTLD_LAZY | RTLD_GLOBAL);
+}
+#endif
+
 #ifdef Q_OS_MACOS
 // The Finder does not start a program again to open more with it. It sends an
 // event, and the first can come before there is a window.
@@ -352,7 +367,9 @@ class OpenedFiles : public QObject {
     if (event->type() != QEvent::FileOpen)
       return QObject::eventFilter(target, event);
     const auto path = static_cast<QFileOpenEvent *>(event)->file();
-    if (!path.isEmpty()) {
+    // What was named on the command line comes as an event once more.
+    const bool known = age.elapsed() < 10000 && given.removeOne(QFileInfo(path).canonicalFilePath());
+    if (!path.isEmpty() && !known) {
       waiting << path;
       deliver();
     }
@@ -360,7 +377,8 @@ class OpenedFiles : public QObject {
   }
 
 public:
-  QStringList waiting;
+  QStringList waiting, given;
+  QElapsedTimer age;
   Instance *instance = nullptr;
   void deliver() {
     if (!instance || waiting.isEmpty())
@@ -428,9 +446,15 @@ int launch(rust::Str input) {
   }
 #endif
   QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
+#ifdef Q_OS_LINUX
+  loadMissing();
+#endif
   QGuiApplication app(argc, argv);
 #ifdef Q_OS_MACOS
   OpenedFiles opened;
+  opened.age.start();
+  for (const auto &path : options["paths"].toArray())
+    opened.given << QFileInfo(path.toString()).canonicalFilePath();
   app.installEventFilter(&opened);
 #endif
   options["hyprland"] = hyprlandWindow();

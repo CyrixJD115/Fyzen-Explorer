@@ -22,18 +22,20 @@ mod windows {
         format::{Footer, Mode, unpack},
         splash::{Splash, complain},
     };
-    use ::windows::Win32::{
-        Foundation::HANDLE,
-        System::{
-            Console::{ATTACH_PARENT_PROCESS, AttachConsole},
-            LibraryLoader::{LOAD_LIBRARY_SEARCH_SYSTEM32, SetDefaultDllDirectories},
-            Threading::WaitForInputIdle,
+    use ::windows::{
+        Win32::{
+            Foundation::{HWND, LPARAM},
+            System::{
+                Console::{ATTACH_PARENT_PROCESS, AttachConsole},
+                LibraryLoader::{LOAD_LIBRARY_SEARCH_SYSTEM32, SetDefaultDllDirectories},
+            },
+            UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, IsWindowVisible},
         },
+        core::BOOL,
     };
     use std::{
         env, fs, io,
         io::{BufReader, Read, Seek, SeekFrom},
-        os::windows::io::AsRawHandle,
         path::{Path, PathBuf},
         process::{Command, ExitCode, ExitStatus},
         sync::{Arc, atomic::{AtomicU64, Ordering}},
@@ -99,14 +101,26 @@ mod windows {
         }
         Ok(splash)
     }
+    /// Whether a program has a window on the screen yet.
+    fn has_window(process: u32) -> bool {
+        unsafe extern "system" fn look(window: HWND, wanted: LPARAM) -> BOOL {
+            let mut owner = 0;
+            // SAFETY: owner outlives the call.
+            unsafe { GetWindowThreadProcessId(window, Some(&mut owner)) };
+            // SAFETY: only asks.
+            let found = owner as isize == wanted.0 && unsafe { IsWindowVisible(window) }.as_bool();
+            // Going on means it was not this one.
+            BOOL::from(!found)
+        }
+        // SAFETY: the function above fits. Ending early is reported as an error.
+        unsafe { EnumWindows(Some(look), LPARAM(process as isize)) }.is_err()
+    }
     fn launch(mut cmd: Command, splash: Option<Splash>) -> io::Result<ExitStatus> {
         let mut child = cmd.spawn()?;
         if let Some(mut splash) = splash {
             // Stay until the window of Fyzen can take over.
             for _ in 0..400 {
-                // SAFETY: the handle lives as long as the child.
-                let ready = unsafe { WaitForInputIdle(HANDLE(child.as_raw_handle()), 0) } == 0;
-                if ready || child.try_wait()?.is_some() {
+                if has_window(child.id()) || child.try_wait()?.is_some() {
                     break;
                 }
                 splash.show(1.0);
