@@ -1,17 +1,24 @@
 use serde_json::{Value, json};
 use std::{
-    env, fs, io,
+    fs, io,
     path::{Path, PathBuf},
     sync::LazyLock,
 };
 use tempfile::NamedTempFile;
 
 fn base() -> PathBuf {
-    dirs::config_dir().unwrap_or_else(|| PathBuf::from("/nonexistent"))
+    crate::sys::config_dir()
 }
+/// On the Mirai desktop Fyzen's settings are beside those of the desktop, whose
+/// colours it follows. Elsewhere it has a folder of its own.
 pub fn config() -> PathBuf {
-    base().join("furarchy/fyzen-explorer")
+    if cfg!(target_os = "linux") {
+        base().join("furarchy/fyzen-explorer")
+    } else {
+        base().join("Fyzen Explorer")
+    }
 }
+#[cfg(target_os = "linux")]
 pub fn theme_dir() -> PathBuf {
     base().join("cyberkde")
 }
@@ -82,7 +89,7 @@ pub fn customize(key: &str, value: &Value) -> io::Result<Value> {
 // applies in every folder. Keep both separate from personal appearance so
 // following Den again never loses manually assigned icons.
 pub fn assign_icon(key: &str, icon: &str) -> io::Result<Value> {
-    if !key.starts_with('/') && !(key.starts_with("*.") && key.len() > 2 && !key.contains('/')) {
+    if !Path::new(key).is_absolute() && !(key.starts_with("*.") && key.len() > 2 && !key.contains('/')) {
         return Err(io::Error::other("Choose a folder or file extension"));
     }
     let file = "icons.json";
@@ -200,7 +207,9 @@ fn palette_for(pack: &Path, name: &str) -> Value {
     })
 }
 
+#[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
 pub fn theme(classic: bool) -> Value {
+    #[cfg(target_os = "linux")]
     if classic {
         return cyberkde();
     }
@@ -229,7 +238,7 @@ pub fn theme(classic: bool) -> Value {
     let overrides = read(&icons);
     let mut targets = vec![file, pack.join("colors.toml"), meta, custom, icons];
     let mut levels = Value::Null;
-    if let Some(runtime) = env::var_os("XDG_RUNTIME_DIR")
+    if let Some(runtime) = std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
         .filter(|dir| dir.is_absolute() && dir.is_dir())
     {
@@ -267,6 +276,7 @@ pub fn theme(classic: bool) -> Value {
         "profile":profile, "local":local, "icons":overrides, "managed":managed})
 }
 
+#[cfg(target_os = "linux")]
 fn cyberkde() -> Value {
     let dir = theme_dir();
     let text = |name: &str| {

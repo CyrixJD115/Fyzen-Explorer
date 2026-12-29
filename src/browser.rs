@@ -7,27 +7,26 @@ mod picker;
 mod racks;
 mod search;
 
-use crate::{cancelled, items, tr};
+use crate::{cancelled, items, sys, tr};
 use chrono::Local;
-use rustix::fs::{Access, access, statvfs};
 use serde_json::{Value, json};
 use std::{
     cmp::Reverse,
-    env, fs,
-    os::unix::fs::MetadataExt,
+    fs,
     path::{Component, Path, PathBuf},
 };
 use url::Url;
 
-pub use folders::remote;
+pub use folders::{concealed, remote};
 
 const TRASH: &str = "trash:";
 const RECENT: &str = "recent:";
 
-fn home() -> PathBuf {
-    env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("/"))
+use sys::home;
+
+/// Above the drives of Windows is a place that only lists them.
+fn above_drives(path: &Path) -> bool {
+    cfg!(windows) && path == Path::new("/")
 }
 
 // Normalize dot components without canonicalizing symlinks. A breadcrumb
@@ -45,7 +44,20 @@ fn resolve(input: &str, base: &str) -> Option<PathBuf> {
         uri if uri.starts_with("file:") => Url::parse(uri).ok()?.to_file_path().ok()?,
         name => PathBuf::from(name),
     };
-    let base = if base.starts_with('/') {
+    if cfg!(windows) {
+        // Up from a drive are all the drives.
+        let up = path == Path::new("..") && Path::new(base).parent().is_none();
+        if above_drives(&path) || (up && Path::new(base).has_root()) {
+            return Some("/".into());
+        }
+        // "D:" on its own means the drive, not a folder on it.
+        if let [letter, b':'] = path.as_os_str().as_encoded_bytes()
+            && letter.is_ascii_alphabetic()
+        {
+            return Some(format!("{}:/", char::from(letter.to_ascii_uppercase())).into());
+        }
+    }
+    let base = if Path::new(base).is_absolute() {
         PathBuf::from(base)
     } else {
         home()
@@ -60,12 +72,21 @@ fn resolve(input: &str, base: &str) -> Option<PathBuf> {
             _ => target.push(part),
         }
     }
+    if cfg!(windows) {
+        let text = sys::slashes(target.to_str()?);
+        let mut letters = text.chars();
+        let drive = letters.next().map(|c| c.to_ascii_uppercase());
+        return Some(PathBuf::from_iter(drive.map(String::from).map(|d| d + letters.as_str())));
+    }
     Some(target)
 }
 
 fn path_code(path: &Path) -> String {
     path.metadata()
-        .map(|m| items::code(m.ino(), m.dev()))
+        .map(|m| {
+            let (dev, ino) = sys::id_of(path, &m);
+            items::code(ino, dev)
+        })
         .unwrap_or_else(|_| "0x000000".into())
 }
 
@@ -92,21 +113,24 @@ fn location(input: &str, base: &str, check: bool) -> Value {
         let watched = if trash {
             crate::ops::trash_dirs()
         } else {
-            let data = env::var_os("XDG_DATA_HOME")
-                .filter(|x| !x.is_empty())
-                .map(PathBuf::from)
-                .unwrap_or_else(|| home.join(".local/share"));
-            vec![data.join("recently-used.xbel")]
+crate::desktop::recent_sources()
         };
         return json!({
             "caminho": path, "titulo": title, "codigo": if trash {"0x7RA5H0"} else {"0xREC000"},
             "migalhas": [{"caminho": path, "nome": title, "codigo": "00"}], "watch": watched,
         });
     }
+    if above_drives(&path) {
+        let title = tr("locais.computador");
+        return json!({
+            "caminho": "/", "titulo": title, "codigo": "0xDR1VE5",
+            "migalhas": [{"caminho": "/", "nome": title, "codigo": "00"}], "watch": [],
+        });
+    }
     if check {
         match path.metadata() {
             Ok(info) if info.is_dir() => {
-                if access(&path, Access::READ_OK | Access::EXEC_OK).is_err() {
+                if !sys::readable(&path, true) {
                     return locked(&path);
                 }
             }
@@ -120,12 +144,18 @@ fn location(input: &str, base: &str, check: bool) -> Value {
             Err(_) => return json!({"erro":tr("erro.naoExiste")}),
         }
     }
-    let (mut current, root) = if path.starts_with(&home) {
-        (home.clone(), "HOME")
+    let (mut current, mut crumbs) = if path.starts_with(&home) {
+        (home.clone(), vec![breadcrumb(&home, "HOME")])
+    } else if cfg!(windows) {
+        let root = path.ancestors().last().unwrap_or(&path).to_path_buf();
+        let shown = sys::slashes(&root.to_string_lossy());
+        let all = json!({"nome": tr("locais.computador"), "caminho": "/", "codigo": "00"});
+        let name = shown.trim_end_matches('/');
+        let crumb = breadcrumb(&root, name);
+        (root, vec![all, crumb])
     } else {
-        (PathBuf::from("/"), "/")
+        ("/".into(), vec![breadcrumb(Path::new("/"), "/")])
     };
-    let mut crumbs = vec![breadcrumb(&current, root)];
     if let Ok(relative) = path.strip_prefix(&current) {
         for part in relative {
             current.push(part);
@@ -236,6 +266,7 @@ fn scan(path: &str, opts: &Value) -> Result<Value, String> {
             .take_while(|_| !cancelled())
             .filter_map(|p| items::read(&p).ok())
             .collect(),
+        "/" if cfg!(windows) => crate::desktop::drives(),
         _ => {
             let entries = fs::read_dir(path).map_err(|e| match e.kind() {
                 std::io::ErrorKind::PermissionDenied => tr("erro.semPermissao").to_owned(),
@@ -260,8 +291,9 @@ fn scan(path: &str, opts: &Value) -> Result<Value, String> {
     } else {
         PathBuf::from(path)
     };
-    let free = statvfs(&drive)
-        .map(|v| items::size(v.f_bavail.saturating_mul(v.f_frsize)))
+    let free = sys::free_space(&drive)
+        .filter(|_| !above_drives(&drive))
+        .map(|(_, free)| items::size(free))
         .unwrap_or_default();
     let mut result = json!({"free":free});
     result["rows"] = Value::Array(rows);

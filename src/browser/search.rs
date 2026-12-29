@@ -1,15 +1,14 @@
 //! Recursive search and pattern-based selection. The traversal does not
 //! descend through directory symlinks and checks cancellation between files.
 
-use super::{items, text};
-use crate::{cancelled, partial};
+use super::{folders::concealed, items, text};
+use crate::{cancelled, partial, sys};
 use glob::Pattern;
 use regex::RegexBuilder;
 use serde_json::{Value, json};
 use std::{
-    fs::{self, File},
+    fs,
     io::Read,
-    os::unix::fs::OpenOptionsExt,
     path::Path,
     time::{Duration, Instant},
 };
@@ -28,11 +27,7 @@ const SKIP: &[&str] = &[
 fn contains(path: &Path, needle: &str) -> bool {
     // O_NONBLOCK also protects against a file changing to a FIFO between
     // reading the directory entry and opening it.
-    let Ok(f) = File::options()
-        .read(true)
-        .custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32)
-        .open(path)
-    else {
+    let Ok(f) = sys::open_plain(path) else {
         return false;
     };
     if !f
@@ -104,7 +99,7 @@ pub fn run(root: &str, query: &str, opts: &Value) -> Result<Value, String> {
             let Ok(name) = entry.file_name().into_string() else {
                 continue;
             };
-            if opts["ocultos"] != true && name.starts_with('.') {
+            if opts["ocultos"] != true && concealed(&entry, &name) {
                 continue;
             }
             let path = entry.path();
@@ -197,7 +192,7 @@ mod tests {
         fs::write(&file, b"\0abc DATA")?;
         assert!(!contains(&file, "data"));
         fs::write(&file, b"data")?;
-        File::options()
+        fs::File::options()
             .write(true)
             .open(&file)?
             .set_len(MAX_BYTES + 1)?;

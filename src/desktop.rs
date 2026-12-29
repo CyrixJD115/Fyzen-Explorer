@@ -1,18 +1,20 @@
-//! Linux desktop integration. QML passes local paths, not shell command strings.
+//! What the desktop knows: programs, places, drives and contents. QML passes local paths, not shell command strings.
 //! The Qt worker pool handles properties, device discovery and device actions.
+#[cfg_attr(target_os = "macos", path = "desktop/apps_mac.rs")]
+#[cfg_attr(windows, path = "desktop/apps_windows.rs")]
 mod apps;
 mod content;
 mod places;
 
-use crate::{items, tr};
+use crate::{items, sys, tr};
 use serde_json::{Value, json};
 use std::{
-    env, fs,
+    fs,
     path::{Path, PathBuf},
 };
 
 pub use apps::templates;
-pub use places::{recent, xdg_icon};
+pub use places::{drives, recent, recent_sources, xdg_icon};
 
 type Reply = Result<Value, String>;
 
@@ -34,36 +36,34 @@ fn name(path: &str) -> &str {
         .and_then(|n| n.to_str())
         .unwrap_or(path)
 }
-fn home() -> PathBuf {
-    dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"))
-}
-fn data() -> PathBuf {
-    dirs::data_dir().unwrap_or_else(|| home().join(".local/share"))
-}
+use sys::{data_dir as data, home};
+
+#[cfg(target_os = "linux")]
 fn search_paths(first: PathBuf, env_name: &str, fallback: &str) -> Vec<PathBuf> {
-    let rest = env::var_os(env_name)
+    let rest = std::env::var_os(env_name)
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| fallback.into());
     std::iter::once(first)
-        .chain(env::split_paths(&rest).filter(|p| p.is_absolute()))
+        .chain(std::env::split_paths(&rest).filter(|p| p.is_absolute()))
         .collect()
 }
+#[cfg(target_os = "linux")]
 fn data_dirs() -> Vec<PathBuf> {
     search_paths(data(), "XDG_DATA_DIRS", "/usr/local/share:/usr/share")
 }
 fn exists(program: &str) -> bool {
-    use nix::unistd::{AccessFlags, access};
-    let executable = |p: &Path| p.is_file() && access(p, AccessFlags::X_OK).is_ok();
-    if program.contains('/') {
+    let executable = |p: &Path| p.metadata().is_ok_and(|m| sys::executable(p, &m));
+    if program.contains(['/', '\\']) {
         return Path::new(program).is_absolute() && executable(Path::new(program));
     }
-    env::split_paths(&env::var_os("PATH").unwrap_or_default())
+    std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
         .filter(|p| p.is_absolute())
         .any(|p| executable(&p.join(program)))
 }
 
 // Keep the same five-second deadline as the original lsblk and xdg-mime
 // calls on systems with GNU coreutils. UDisks may require a polkit prompt.
+#[cfg(target_os = "linux")]
 fn bounded_command(program: &str) -> std::process::Command {
     if exists("timeout") {
         let mut cmd = std::process::Command::new("timeout");
@@ -74,10 +74,42 @@ fn bounded_command(program: &str) -> std::process::Command {
     }
 }
 
+/// Start a program that has nothing more to do with this window.
+#[cfg(not(target_os = "macos"))]
+fn detached(cmd: &mut std::process::Command) -> Reply {
+    let mut child = sys::detach(cmd)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    std::thread::Builder::new()
+        .name("fyzen-explorer-launch".into())
+        .spawn(move || {
+            let _ = child.wait();
+        })
+        .map_err(|e| e.to_string())?;
+    Ok(Value::Null)
+}
+
+/// The files in the user's folder of templates.
+#[cfg(not(target_os = "linux"))]
+fn own_templates(folder: &Path) -> Vec<Value> {
+    let files = fs::read_dir(folder).into_iter().flatten().flatten();
+    let mut files: Vec<_> = files.map(|e| e.path()).filter(|p| p.is_file()).collect();
+    files.sort();
+    let entry = |file: PathBuf| {
+        let shown = file.file_name()?.to_str().filter(|n| !n.starts_with('.') && *n != "desktop.ini")?;
+        let path = sys::slashes(file.to_str()?);
+        let ext = Path::new(shown).extension().map(|e| format!(".{}", e.to_string_lossy()));
+        let title = file.file_stem()?.to_str()?;
+        Some(json!({"id":path,"nome":title,"icone":crate::mime(&path).2,"extensao":ext.unwrap_or_default(),"origem":path}))
+    };
+    files.into_iter().filter_map(entry).collect()
+}
+
 fn usage(path: &str) -> Option<(u64, u64, f64)> {
-    let s = nix::sys::statvfs::statvfs(path).ok()?;
-    let total = s.blocks().saturating_mul(s.fragment_size());
-    let free = s.blocks_available().saturating_mul(s.fragment_size());
+    let (total, free) = sys::free_space(Path::new(path))?;
     let used = if total > 0 {
         ((1.0 - free as f64 / total as f64) * 1000.0).round() / 1000.0
     } else {
@@ -135,5 +167,5 @@ pub fn call(method: &str, args: &Value) -> Option<Reply> {
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 mod tests;

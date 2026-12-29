@@ -4,7 +4,7 @@ use super::*;
 use crate::admin;
 use chrono::Local;
 use percent_encoding::{AsciiSet, CONTROLS, percent_decode_str, utf8_percent_encode};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 
 const ENCODE: &AsciiSet = &CONTROLS
     .add(b' ')
@@ -21,8 +21,8 @@ pub(super) struct Trash {
 }
 impl Default for Trash {
     fn default() -> Self {
-        let home = dirs::data_dir().unwrap_or_default().join("Trash");
-        let local_only = std::env::var("FYZEN_TRASH").as_deref() == Ok("home");
+        let home = sys::data_dir().join("Trash");
+        let local_only = sys::trash_is_private();
         Self { home, local_only }
     }
 }
@@ -35,22 +35,8 @@ fn private(dir: &Path) -> bool {
         .is_ok_and(|m| m.is_dir() && m.uid() == admin::user().0)
 }
 fn mounts() -> Vec<PathBuf> {
-    fs::read_to_string("/proc/mounts")
-        .unwrap_or_default()
-        .lines()
-        .filter_map(|l| {
-            let mut fields = l.split_whitespace();
-            let dev = fields.next()?;
-            let path = fields.next()?;
-            let temporary = dev == "tmpfs" && matches!(path, "/tmp" | "/dev/shm");
-            if !temporary && (!dev.starts_with("/dev/") || dev.starts_with("/dev/loop")) {
-                return None;
-            }
-            Some(PathBuf::from(
-                path.replace("\\040", " ").replace("\\134", "\\"),
-            ))
-        })
-        .collect()
+    let all = sys::mounts().into_iter();
+    all.filter(|m| m.local_disk).map(|m| m.path).collect()
 }
 fn candidates(root: &Path) -> Vec<PathBuf> {
     let id = admin::user().0;
@@ -147,7 +133,7 @@ impl Trash {
         make_dirs(parent)?;
         let dst = free(&origin);
         rename_new(path, &dst)?;
-        let _ = fs::remove_file(bin.ticket(path));
+        bin.forget(path);
         Ok(dst)
     }
 }
@@ -196,6 +182,10 @@ impl Bin {
         self.base
             .join("info")
             .join(format!("{}.trashinfo", name(p)))
+    }
+    /// Drop what is noted about something that has left the trash.
+    pub fn forget(&self, p: &Path) {
+        let _ = fs::remove_file(self.ticket(p));
     }
     fn info(&self, p: &Path) -> (PathBuf, String) {
         let mut origin = PathBuf::new();

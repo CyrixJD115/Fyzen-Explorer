@@ -2,15 +2,15 @@
 //! At most one worker mutates the filesystem, with cancellable conflict waits.
 use crate::{
     items::{brief, date, size as size_text},
+    sys::{self, random_id, rename_new, symlink},
     tr,
 };
-use rustix::fs::{CWD, RenameFlags, renameat_with};
 use serde_json::{Value, json};
 use std::{
+    sync::LazyLock,
     collections::{HashMap, VecDeque},
     fs::{self, File, Metadata},
     io::{self, Read, Write},
-    os::unix::fs::{MetadataExt, PermissionsExt, symlink},
     path::{Component, Path, PathBuf},
     sync::{
         Arc,
@@ -23,9 +23,12 @@ use std::{
 mod archive;
 mod batch;
 mod metadata;
+#[cfg_attr(windows, path = "ops/owner_windows.rs")]
 mod owner;
 #[cfg(test)]
 mod tests;
+#[cfg_attr(target_os = "macos", path = "ops/trash_mac.rs")]
+#[cfg_attr(windows, path = "ops/trash_windows.rs")]
 mod trash;
 mod worker;
 pub use archive::compactadores;
@@ -57,17 +60,30 @@ fn name(path: &Path) -> &str {
         .unwrap_or_default()
 }
 fn valid_name(n: &str) -> bool {
-    !matches!(n, "" | "." | "..") && !n.contains(['/', '\0'])
+    !matches!(n, "" | "." | "..") && !n.contains(['/', '\0']) && (!cfg!(windows) || windows_name(n))
+}
+/// Windows keeps some characters and the names of its oldest devices to itself,
+/// and drops a dot or space at the end without a word.
+fn windows_name(n: &str) -> bool {
+    let base = n.split('.').next().unwrap_or_default().trim_end();
+    let port = |kind: &str| {
+        base.len() == 4
+            && base.get(..3).is_some_and(|b| b.eq_ignore_ascii_case(kind))
+            && base.as_bytes()[3].is_ascii_digit()
+    };
+    let device = ["con", "prn", "aux", "nul"].iter().any(|d| d.eq_ignore_ascii_case(base));
+    !n.contains(['<', '>', ':', '"', '\\', '|', '?', '*'])
+        && !n.chars().any(char::is_control)
+        && !n.ends_with(['.', ' '])
+        && !device
+        && !port("com")
+        && !port("lpt")
 }
 fn exists(p: &Path) -> bool {
     p.symlink_metadata().is_ok()
 }
 fn err(s: impl ToString) -> io::Error {
     io::Error::other(s.to_string())
-}
-fn rename_new(src: &Path, dst: &Path) -> io::Result<()> {
-    renameat_with(CWD, src, CWD, dst, RenameFlags::NOREPLACE)?;
-    Ok(())
 }
 /// create_dir_all, for folders that belong to whoever owns the ones around them.
 fn make_dirs(path: &Path) -> io::Result<()> {
@@ -85,11 +101,6 @@ fn now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |t| t.as_millis() as u64)
-}
-fn random_id() -> io::Result<String> {
-    let mut bytes = [0; 16];
-    File::open("/dev/urandom")?.read_exact(&mut bytes)?;
-    Ok(format!("{:032x}", u128::from_ne_bytes(bytes)))
 }
 fn free(path: &Path) -> PathBuf {
     if !exists(path) {
@@ -127,22 +138,34 @@ fn free(path: &Path) -> PathBuf {
 /// Bind confirmations and undo to the object the user actually saw.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Stamp {
-    dev: u64,
-    ino: u64,
+    /// The drive, and the number of the file there.
+    id: (u64, u64),
     len: u64,
     modified: (i64, i64),
 }
 impl Stamp {
-    fn new(m: &Metadata) -> Self {
+    /// What is at a path now. A link is itself, not what it leads to.
+    fn of(path: &Path) -> io::Result<Self> {
+        Ok(Self::new(path, &path.symlink_metadata()?))
+    }
+    fn new(path: &Path, m: &Metadata) -> Self {
+        Self::with(sys::id_of(path, m), m)
+    }
+    fn open(file: &File) -> io::Result<Self> {
+        let (id, m) = sys::stat(file)?;
+        Ok(Self::with(id, &m))
+    }
+    fn with(id: (u64, u64), m: &Metadata) -> Self {
+        // The size of a folder is not the same twice on every system.
+        let len = if cfg!(windows) && m.is_dir() { 0 } else { m.len() };
         Self {
-            dev: m.dev(),
-            ino: m.ino(),
-            len: m.len(),
-            modified: (m.mtime(), m.mtime_nsec()),
+            id,
+            len,
+            modified: sys::modified(m),
         }
     }
-    fn same(&self, m: &Metadata) -> bool {
-        self.dev == m.dev() && self.ino == m.ino()
+    fn same(&self, other: &Self) -> bool {
+        self.id == other.id
     }
 }
 
@@ -155,8 +178,7 @@ enum Change {
     },
     Trashed(PathBuf, Stamp),
     Mode(PathBuf, Stamp, u32),
-    /// Owner, group and permissions as they were.
-    Owner(PathBuf, Stamp, u32, u32, u32),
+    Owner(PathBuf, Stamp, owner::Before),
     Attr(PathBuf, Stamp, &'static str, Option<Vec<u8>>),
 }
 struct Undo {
@@ -566,7 +588,8 @@ impl Ops {
                 if !m.is_dir() {
                     bytes += m.len()
                 }
-                Some((p, Stamp::new(&m)))
+                let stamp = Stamp::new(&p, &m);
+                Some((p, stamp))
             })
             .collect();
         if targets.is_empty() {
@@ -601,7 +624,7 @@ impl Ops {
         if dst == p {
             return Ok(());
         }
-        let stamp = Stamp::new(&p.symlink_metadata()?);
+        let stamp = Stamp::of(p)?;
         rename_new(p, &dst).map_err(|e| {
             if e.kind() == io::ErrorKind::AlreadyExists {
                 err(tr("erro.jaExiste").replace("{nome}", n))
@@ -681,7 +704,7 @@ impl Ops {
             label: tr("op.criar").replace("{nome}", name(&dst)),
             changes: vec![Change::Created(
                 dst.clone(),
-                Stamp::new(&dst.symlink_metadata()?),
+                Stamp::of(&dst)?,
             )],
         });
         self.events.push(json!(["itemCriado", dst]));

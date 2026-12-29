@@ -1,25 +1,10 @@
 use super::*;
-use nix::unistd::{Gid, Group, Uid, User};
 use std::{
     collections::{BinaryHeap, HashSet},
     io::{self, Read},
-    os::unix::fs::{MetadataExt, OpenOptionsExt},
 };
+use sys::owner;
 use walkdir::WalkDir;
-
-fn owner(st: &fs::Metadata) -> (String, String) {
-    let user = User::from_uid(Uid::from_raw(st.uid()))
-        .ok()
-        .flatten()
-        .map(|u| u.name)
-        .unwrap_or_else(|| st.uid().to_string());
-    let group = Group::from_gid(Gid::from_raw(st.gid()))
-        .ok()
-        .flatten()
-        .map(|g| g.name)
-        .unwrap_or_else(|| st.gid().to_string());
-    (user, group)
-}
 
 fn row(label: &str, value: impl ToString) -> Value {
     json!({"rotulo":label,"valor":value.to_string()})
@@ -51,7 +36,7 @@ pub(super) fn details(path: &str, cached: &Value) -> Value {
     };
     let get = |key: &str| string(&item[key]);
     let (user, group) = fs::symlink_metadata(path)
-        .map(|s| owner(&s))
+        .map(|s| owner(Path::new(path), &s))
         .unwrap_or_else(|_| ("?".into(), "?".into()));
     let mut lines = vec![
         row("FILE_ID", get("codigo")),
@@ -77,9 +62,10 @@ pub(super) fn details(path: &str, cached: &Value) -> Value {
         ));
     }
     lines.push(row(t("det.modificado"), get("modificadoTexto")));
+    let owned = if group.is_empty() { user } else { format!("{user}:{group}") };
     lines.push(row(
         t("det.permissoes"),
-        format!("{} · {user}:{group}", get("permissoes")),
+        format!("{} · {owned}", get("permissoes")),
     ));
     if item["ehLink"] == true {
         lines.push(row(t("det.link"), get("alvoLink")));
@@ -160,31 +146,20 @@ pub(super) fn selection(paths: &[&str]) -> Value {
 }
 
 fn mode(st: &fs::Metadata) -> String {
-    format!("{:03o}", st.mode() & 0o7777)
+    format!("{:03o}", sys::mode(st) & 0o7777)
 }
 fn mountpoint(path: &str) -> PathBuf {
     let path = fs::canonicalize(path).unwrap_or_else(|_| PathBuf::from(path));
-    fs::read_to_string("/proc/self/mountinfo")
-        .unwrap_or_default()
-        .lines()
-        .filter_map(|line| line.split_whitespace().nth(4))
-        .map(|s| {
-            PathBuf::from(
-                s.replace("\\040", " ")
-                    .replace("\\011", "\t")
-                    .replace("\\012", "\n")
-                    .replace("\\134", "\\"),
-            )
-        })
-        .filter(|mnt| path.starts_with(mnt))
-        .max_by_key(|mnt| mnt.as_os_str().len())
-        .unwrap_or_else(|| PathBuf::from("/"))
+    let path = PathBuf::from(sys::slashes(&path.to_string_lossy()));
+    sys::mount_of(&path).map_or_else(sys::root, |m| m.path)
 }
 
 pub(super) fn properties(path: &str) -> Reply {
     let st = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
     let target = fs::metadata(path).unwrap_or_else(|_| st.clone());
-    let (user, group) = owner(&target);
+    let (user, group) = owner(Path::new(path), &target);
+    let (_, inode) = sys::id_of(Path::new(path), &st);
+    let seen = items::date(sys::time(target.accessed()).0);
     let mut item = items::read(path)?;
     let parent = string(&item["pastaPai"]);
     let born = target
@@ -196,7 +171,7 @@ pub(super) fn properties(path: &str) -> Reply {
                 .to_string()
         })
         .unwrap_or_default();
-    let changed = items::date(target.ctime());
+    let changed = items::date(sys::changed(&target));
     let (total, free, used) = usage(if target.is_dir() { path } else { parent })
         .map(|(t, f, u)| (items::size(t), items::size(f), u))
         .unwrap_or_default();
@@ -213,9 +188,9 @@ pub(super) fn properties(path: &str) -> Reply {
     let size = items::size(c.bytes);
     let mut result = json!({
         "pasta":parent,"dono":user,"grupoDono":group,"modo":mode(&target),
-        "modificado":item["modificadoTexto"],"acessado":items::date(target.atime()),
-        "acessadoTexto":items::date(target.atime()),"alterado":changed,"criado":born,
-        "criadoTexto":if born.is_empty(){&changed}else{&born},"inode":st.ino(),
+        "modificado":item["modificadoTexto"],"acessado":seen,
+        "acessadoTexto":seen,"alterado":changed,"criado":born,
+        "criadoTexto":if born.is_empty(){&changed}else{&born},"inode":inode,
         "tamanho":c.bytes,"arquivos":c.files,"pastas":c.dirs,"conteudo":summary,
         "tamanhoTexto":size,"tamanhoRecursivoTexto":size,
         "totalTexto":total,"livreTexto":free,"uso":used,
@@ -255,7 +230,7 @@ pub(super) fn multiple(paths: &[&str]) -> Reply {
         let Ok(st) = fs::symlink_metadata(path) else {
             continue;
         };
-        let (user, group) = owner(&st);
+        let (user, group) = owner(Path::new(path), &st);
         let mime = if st.is_dir() {
             "inode/directory".into()
         } else {
@@ -342,10 +317,7 @@ fn language(path: &str) -> &'static str {
 const LIMIT: usize = 256 * 1024;
 fn read_prefix(path: &str) -> io::Result<Vec<u8>> {
     // A path may have been replaced with a FIFO since the last directory scan.
-    let file = fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(nix::libc::O_NONBLOCK | nix::libc::O_NOCTTY)
-        .open(path)?;
+    let file = sys::open_plain(Path::new(path))?;
     if !file.metadata()?.is_file() {
         return Err(io::Error::other("Not a regular file"));
     }

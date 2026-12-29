@@ -14,6 +14,11 @@ fn run(cmd: &mut Command) {
     );
 }
 fn main() {
+    println!("cargo:rerun-if-env-changed=FYZEN_SKIP_NATIVE");
+    // Enough to check the Rust code for a system whose Qt is not here.
+    if env::var_os("FYZEN_SKIP_NATIVE").is_some() {
+        return;
+    }
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let query = Command::new("qmake6")
         .args(["-query", "QT_HOST_LIBEXECS"])

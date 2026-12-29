@@ -4,20 +4,49 @@
 use super::*;
 use std::{
     io::{BufRead, BufReader, Seek},
-    os::unix::fs::OpenOptionsExt,
     process::{Command, Stdio},
+    sync::mpsc,
 };
 use worker::Worker;
 
+/// macOS and Windows bring bsdtar along, under the name of tar.
+fn bsdtar() -> PathBuf {
+    if cfg!(windows) {
+        let system = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+        return Path::new(&system).join("System32").join("tar.exe");
+    }
+    if cfg!(target_os = "macos") {
+        return "/usr/bin/bsdtar".into();
+    }
+    "bsdtar".into()
+}
+fn there(program: &Path) -> bool {
+    let found = |p: &Path| p.metadata().is_ok_and(|m| sys::executable(p, &m));
+    if program.is_absolute() {
+        return found(program);
+    }
+    std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+        .any(|d| found(&d.join(program)))
+}
 pub fn compactadores() -> Value {
-    let available = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).any(|d| {
-        d.join("bsdtar")
-            .metadata()
-            .is_ok_and(|m| m.is_file() && m.mode() & 0o111 != 0)
+    static AVAILABLE: LazyLock<(bool, Vec<&str>)> = LazyLock::new(|| {
+        if !there(&bsdtar()) {
+            return (false, vec![]);
+        }
+        // Not every bsdtar was built with every filter. Ask it to pack nothing.
+        let works = |switch: &str| {
+            let mut cmd = sys::command(bsdtar());
+            cmd.args(["-cf", "-", switch, "-T", "-"]).stdin(Stdio::null());
+            cmd.stdout(Stdio::null()).stderr(Stdio::null());
+            cmd.status().is_ok_and(|s| s.success())
+        };
+        let usable = FORMATS.iter().filter(|f| cfg!(target_os = "linux") || works(f.2));
+        (true, usable.map(|f| f.0).collect())
     });
-    let mut result = json!({"extrair":available, "extensions":EXTENSIONS});
+    let (extract, formats) = &*AVAILABLE;
+    let mut result = json!({"extrair":extract, "extensions":EXTENSIONS});
     for (key, ..) in FORMATS {
-        result[*key] = json!(available);
+        result[*key] = json!(formats.contains(key));
     }
     result
 }
@@ -41,6 +70,8 @@ pub(super) fn extension(name: &str) -> Option<&'static str> {
     let lower = name.to_ascii_lowercase();
     EXTENSIONS.iter().copied().find(|s| lower.ends_with(s))
 }
+/// The program that unpacks a file which is only compressed. Where there is
+/// none, bsdtar reads it as an archive of one file.
 fn single(ext: &str) -> Option<&'static str> {
     match ext {
         ".gz" => Some("gzip"),
@@ -55,10 +86,7 @@ fn input(path: &Path) -> io::Result<File> {
     if !valid_path(path) {
         return Err(err("Expected an absolute archive path"));
     }
-    let file = File::options()
-        .read(true)
-        .custom_flags(nix::libc::O_NONBLOCK)
-        .open(path)?;
+    let file = sys::open_plain(path)?;
     if !file.metadata()?.is_file() {
         return Err(err("Archive must be a regular file"));
     }
@@ -93,7 +121,7 @@ pub(super) fn contents(path: &Path) -> io::Result<Value> {
         );
     }
     let errors = tempfile::tempfile()?;
-    let mut child = Command::new("bsdtar")
+    let mut child = sys::command(bsdtar())
         .args(["--numeric-owner", "-tvf", "-"])
         .env("LC_ALL", "C.UTF-8")
         .stdin(file)
@@ -102,29 +130,39 @@ pub(super) fn contents(path: &Path) -> io::Result<Value> {
         .spawn()?;
     let stdout = child.stdout.take().unwrap();
     let result = (|| -> io::Result<_> {
-        use nix::fcntl::{FcntlArg, OFlag, fcntl};
-        fcntl(&stdout, FcntlArg::F_SETFL(OFlag::O_NONBLOCK))?;
+        let (tx, rx) = mpsc::sync_channel(4);
+        thread::spawn(move || {
+            let mut stream = stdout;
+            loop {
+                let mut buffer = vec![0; 16384];
+                let part = stream.read(&mut buffer).map(|n| {
+                    buffer.truncate(n);
+                    buffer
+                });
+                let last = !matches!(&part, Ok(b) if !b.is_empty());
+                if tx.send(part).is_err() || last {
+                    break;
+                }
+            }
+        });
         let mut bytes = Vec::new();
-        let mut buffer = [0; 16384];
         let start = Instant::now();
-        let mut stream = stdout;
         let truncated = loop {
             if crate::cancelled() || start.elapsed() > Duration::from_secs(20) {
                 return Err(err("Archive preview cancelled or timed out"));
             }
-            match stream.read(&mut buffer) {
-                Ok(0) => break false,
-                Ok(n) => {
-                    bytes.extend_from_slice(&buffer[..n]);
+            match rx.recv_timeout(Duration::from_millis(20)) {
+                Ok(Ok(part)) if part.is_empty() => break false,
+                Ok(Ok(part)) => {
+                    bytes.extend_from_slice(&part);
                     if bytes.len() >= 2 * 1024 * 1024 {
                         break true;
                     }
                 }
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
-                    thread::sleep(Duration::from_millis(8))
-                }
-                Err(e) if e.kind() == io::ErrorKind::Interrupted => (),
-                Err(e) => return Err(e),
+                Ok(Err(e)) if e.kind() == io::ErrorKind::Interrupted => (),
+                Ok(Err(e)) => return Err(e),
+                Err(mpsc::RecvTimeoutError::Timeout) => (),
+                Err(mpsc::RecvTimeoutError::Disconnected) => break false,
             }
         };
         Ok((bytes, truncated))
@@ -148,7 +186,8 @@ pub(super) fn contents(path: &Path) -> io::Result<Value> {
         }
         let raw = raw?;
         let line = String::from_utf8_lossy(&raw);
-        let Some(parts) = fields.captures(&line) else {
+        let line = line.trim_end_matches('\r');
+        let Some(parts) = fields.captures(line) else {
             if truncated {
                 break;
             }
@@ -233,10 +272,10 @@ pub(super) fn run(w: &mut Worker, j: &Job) -> io::Result<()> {
         .parent()
         .ok_or_else(|| err("Missing parent directory"))?;
     let mut target = PathBuf::from(strval(&j.args[1]));
-    if !target.as_os_str().is_empty() && !valid_path(&target) && target != Path::new("/") {
+    if !target.as_os_str().is_empty() && !valid_path(&target) && target.parent().is_some() {
         return Err(err("Expected an absolute path"));
     }
-    let mut cmd = Command::new("bsdtar");
+    let mut cmd = sys::command(bsdtar());
     cmd.stdin(Stdio::null()).stdout(Stdio::null());
     if j.kind == "compactar" {
         let (suffix, switch, module) =
@@ -325,9 +364,13 @@ pub(super) fn run(w: &mut Worker, j: &Job) -> io::Result<()> {
         }
         let stage = tempfile::tempdir_in(dir)?;
         if let Some(program) = single(ext) {
-            cmd = Command::new(program);
-            cmd.arg("-dc")
-                .stdout(File::create_new(stage.path().join(base))?);
+            let output = File::create_new(stage.path().join(base))?;
+            if there(Path::new(program)) {
+                cmd = sys::command(program);
+                cmd.arg("-dc").stdout(output);
+            } else {
+                cmd.args(["--format=raw", "-xOf", "-"]).stdout(output);
+            }
         } else {
             cmd.current_dir(stage.path()).args([
                 "-kx",

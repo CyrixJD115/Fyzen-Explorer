@@ -1,14 +1,9 @@
 //! What the front of a rack shows: the first items of a folder, or bytes read
 //! at even steps through a file.
-use super::folders::remote;
-use crate::{cancelled, items, partial};
-use rustix::fs::OFlags;
+use super::folders::{concealed, remote};
+use crate::{cancelled, items, partial, sys};
 use serde_json::{Value, json};
-use std::{
-    fs, io,
-    os::unix::fs::{FileExt, OpenOptionsExt},
-    path::Path,
-};
+use std::{fs, io, path::Path};
 
 const SLOTS: usize = 32;
 const ROWS: u64 = 32;
@@ -25,7 +20,7 @@ fn folder(path: &str, hidden: bool) -> io::Result<Value> {
         let Ok(name) = entry.file_name().into_string() else {
             continue;
         };
-        if !hidden && name.starts_with('.') {
+        if !hidden && concealed(&entry, &name) {
             continue;
         }
         let kind = entry.file_type()?;
@@ -65,10 +60,7 @@ fn file(path: &str) -> io::Result<Value> {
     if !meta.is_file() {
         return Ok(empty);
     }
-    let input = fs::File::options()
-        .read(true)
-        .custom_flags(OFlags::NONBLOCK.bits() as i32)
-        .open(path)?;
+    let input = sys::open_plain(Path::new(path))?;
     let size = meta.len();
     let rows = size.div_ceil(ROW as u64).min(ROWS);
     let (mut lines, mut lights) = (Vec::new(), Vec::new());
@@ -80,7 +72,7 @@ fn file(path: &str) -> io::Result<Value> {
         let steps = size.div_ceil(ROW as u64);
         let at = (i * steps / rows) * ROW as u64;
         let mut buf = [0u8; ROW];
-        let n = input.read_at(&mut buf, at)?;
+        let n = sys::read_at(&input, &mut buf, at)?;
         let mut cells = [None; CELLS];
         for (cell, bytes) in cells.iter_mut().zip(buf[..n].chunks(ROW / CELLS)) {
             *cell = Some(bytes.iter().map(|b| u32::from(*b)).sum::<u32>() / bytes.len() as u32);
@@ -178,6 +170,7 @@ mod tests {
         assert!(rows[16][1].as_str().unwrap().starts_with("FFFF"));
         assert_eq!(r["niveis"][0], 0o11111111);
         assert_eq!(r["niveis"][31], 0o77777777);
+        #[cfg(target_os = "linux")]
         assert_eq!(file("/proc/self/environ")?["linhas"], json!([]));
         Ok(())
     }

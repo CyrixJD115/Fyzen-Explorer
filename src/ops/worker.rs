@@ -1,6 +1,4 @@
 use super::*;
-use rustix::fs::OFlags;
-use std::os::{fd::AsRawFd, unix::fs::OpenOptionsExt};
 use walkdir::WalkDir;
 
 pub(super) struct Worker {
@@ -139,7 +137,7 @@ impl Worker {
         self.total = n as u64
     }
     pub fn record(&mut self, dst: &Path, from: Option<&Path>) -> io::Result<()> {
-        let stamp = Stamp::new(&dst.symlink_metadata()?);
+        let stamp = Stamp::of(dst)?;
         self.created.push(dst.to_owned());
         self.changes.push(match from {
             Some(src) => Change::Moved {
@@ -259,7 +257,7 @@ impl Worker {
                         "lixeira" => self.trash.send(p).and_then(|dst| {
                             self.changes.push(Change::Trashed(
                                 dst.clone(),
-                                Stamp::new(&dst.symlink_metadata()?),
+                                Stamp::of(&dst)?,
                             ));
                             Ok(())
                         }),
@@ -291,16 +289,16 @@ impl Worker {
             self.check()?;
             self.current(p);
             let result = p.symlink_metadata().and_then(|m| {
-                if Stamp::new(&m) != *s {
+                if Stamp::new(p, &m) != *s {
                     return Err(err(tr("erro.desfazerModificado")));
                 }
                 if m.is_dir() {
                     self.erase(p, s)?
                 } else {
-                    fs::remove_file(p)?
+                    sys::remove_file(p)?
                 }
                 if let Some(bin) = bins.iter().find(|b| b.contains(p)) {
-                    let _ = fs::remove_file(bin.ticket(p));
+                    bin.forget(p);
                 }
                 Ok(())
             });
@@ -325,31 +323,69 @@ impl Worker {
             done: 0,
             total: entries,
         });
-        let dir = open_dir(p)?;
-        if !stamp.same(&dir.metadata()?) {
+        let dir = sys::open_dir(p)?;
+        if !stamp.same(&Stamp::open(&dir)?) {
             return Err(err(tr("erro.desfazerModificado")));
         }
-        self.erase_entries(&dir, 0)?;
+        self.erase_entries(&dir, p, 0)?;
+        drop(dir);
         fs::remove_dir(p)
+    }
+    fn erased(&mut self) {
+        if let Some(l) = &mut self.live {
+            l.done += 1
+        }
+        self.advance(0, 0);
     }
     /// Reach every entry through the open folder, never through its path, so
     /// that a folder swapped for a link meanwhile cannot lead elsewhere.
-    fn erase_entries(&mut self, dir: &File, depth: usize) -> io::Result<()> {
-        let here = PathBuf::from(format!("/proc/self/fd/{}", dir.as_raw_fd()));
-        for entry in fs::read_dir(&here)?.collect::<io::Result<Vec<_>>>()? {
-            let path = here.join(entry.file_name());
-            if !entry.file_type()?.is_dir() {
-                fs::remove_file(&path)?
-            } else if depth < 64 {
-                self.erase_entries(&open_dir(&path)?, depth + 1)?;
+    #[cfg(unix)]
+    fn erase_entries(&mut self, dir: &File, shown: &Path, depth: usize) -> io::Result<()> {
+        use rustix::{
+            fs::{AtFlags, Mode, OFlags, openat, unlinkat},
+            io::Errno,
+        };
+        if depth > 400 {
+            return Err(err("Too many folders inside each other"));
+        }
+        for name in sys::unix::names(dir)? {
+            let folder = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::DIRECTORY | OFlags::CLOEXEC;
+            // Linux says "is a folder", and other systems "not permitted".
+            match unlinkat(dir, &name, AtFlags::empty()) {
+                Ok(()) => {}
+                Err(Errno::ISDIR | Errno::PERM | Errno::ACCESS) => {
+                    let refused = |e: Errno| match e {
+                        Errno::NOTDIR | Errno::LOOP => Errno::ACCESS,
+                        e => e,
+                    };
+                    let inner = openat(dir, &name, folder, Mode::empty()).map_err(refused)?;
+                    self.erase_entries(&File::from(inner), &shown.join(&name), depth + 1)?;
+                    unlinkat(dir, &name, AtFlags::REMOVEDIR)?
+                }
+                Err(e) => return Err(e.into()),
+            }
+            self.erased();
+        }
+        Ok(())
+    }
+    // An open folder cannot be swapped here: Windows refuses to rename one that
+    // is in use, and `dir` keeps it in use.
+    #[cfg(windows)]
+    fn erase_entries(&mut self, _dir: &File, here: &Path, depth: usize) -> io::Result<()> {
+        if depth > 400 {
+            return Err(err("Too many folders inside each other"));
+        }
+        for entry in fs::read_dir(here)?.collect::<io::Result<Vec<_>>>()? {
+            let path = entry.path();
+            if entry.file_type()?.is_dir() {
+                let inner = sys::open_dir(&path)?;
+                self.erase_entries(&inner, &path, depth + 1)?;
+                drop(inner);
                 fs::remove_dir(&path)?
             } else {
-                fs::remove_dir_all(&path)?
+                sys::remove_file(&path)?
             }
-            if let Some(l) = &mut self.live {
-                l.done += 1
-            }
-            self.advance(0, 0);
+            self.erased();
         }
         Ok(())
     }
@@ -359,7 +395,7 @@ impl Worker {
             let mut plan = Vec::new();
             for change in &undo.changes {
                 if let Change::Moved { from, to, stamp } = change {
-                    if to.symlink_metadata().is_ok_and(|m| stamp.same(&m)) {
+                    if Stamp::of(to).is_ok_and(|now| stamp.same(&now)) {
                         if let Some(parent) = from.parent() {
                             make_dirs(parent)?
                         }
@@ -383,19 +419,18 @@ impl Worker {
             };
             self.current(p);
             let result = p.symlink_metadata().and_then(|m| {
-                if !s.same(&m) {
+                let now = Stamp::new(p, &m);
+                if !s.same(&now) {
                     return Err(err(tr("erro.desfazerModificado")));
                 }
                 match change {
-                    Change::Created(..) if *s != Stamp::new(&m) => {
+                    Change::Created(..) if *s != now => {
                         Err(err(tr("erro.desfazerModificado")))
                     }
                     Change::Created(..) => self.trash.send(p).map(drop),
                     Change::Trashed(..) => self.trash.restore(p).map(drop),
                     Change::Mode(_, stamp, mode) => metadata::set_mode(p, *mode, stamp),
-                    Change::Owner(_, stamp, uid, gid, mode) => {
-                        owner::restore(p, stamp, *uid, *gid, *mode)
-                    }
+                    Change::Owner(_, stamp, before) => owner::restore(p, stamp, before),
                     Change::Attr(_, _, k, old) => metadata::attr(p, k, old.as_deref()),
                     Change::Moved { .. } => Ok(()),
                 }
@@ -419,7 +454,7 @@ impl Worker {
             } else {
                 size_text(m.len())
             };
-            Ok::<_, io::Error>((m.is_dir(), size, date(m.mtime())))
+            Ok::<_, io::Error>((m.is_dir(), size, date(sys::modified(&m).0)))
         };
         let (a, sa, da) = info(src)?;
         let (b, sb, db) = info(dst)?;
@@ -467,7 +502,7 @@ impl Worker {
         for src in &j.paths {
             self.check()?;
             let dest = if j.kind == "duplicar" {
-                src.parent().unwrap_or(Path::new("/"))
+                src.parent().ok_or_else(|| err("Invalid source"))?
             } else {
                 Path::new(strval(&j.args[1]))
             };
@@ -533,7 +568,7 @@ impl Worker {
         if let Ok(existing) = dst.symlink_metadata() {
             match self.conflict(src, &dst)?.as_str() {
                 "renomear" => dst = free(&dst),
-                "substituir" => approved = Some(Stamp::new(&existing)),
+                "substituir" => approved = Some(Stamp::new(&dst, &existing)),
                 _ => {
                     self.advance(n, b);
                     return Ok(());
@@ -595,9 +630,9 @@ impl Worker {
         for entry in entries {
             entry.validate(false)?;
             if entry.directory {
-                fs::remove_dir(entry.src)?
+                fs::remove_dir(&entry.src)?
             } else {
-                fs::remove_file(entry.src)?
+                sys::remove_file(&entry.src)?
             }
         }
         Ok(())
@@ -626,7 +661,7 @@ impl Worker {
                 own(dst, copied.is_some().then_some(&meta));
             }
             self.advance(1, 0);
-            let parent_id = Stamp::new(&dst.symlink_metadata()?);
+            let parent_id = Stamp::of(dst)?;
             let mut entries = fs::read_dir(src)?.collect::<io::Result<Vec<_>>>()?;
             entries.sort_by_key(|e| e.file_name());
             for child in entries {
@@ -636,11 +671,11 @@ impl Worker {
                 let mut approved = None;
                 if let Ok(m) = dest.symlink_metadata() {
                     if m.is_dir() && child.file_type()?.is_dir() {
-                        approved = Some(Stamp::new(&m));
+                        approved = Some(Stamp::new(&dest, &m));
                     } else {
                         match self.conflict(&path, &dest)?.as_str() {
                             "renomear" => dest = free(&dest),
-                            "substituir" => approved = Some(Stamp::new(&m)),
+                            "substituir" => approved = Some(Stamp::new(&dest, &m)),
                             _ => {
                                 all = false;
                                 continue;
@@ -648,17 +683,14 @@ impl Worker {
                         }
                     }
                 }
-                if !parent_id.same(&dst.symlink_metadata()?) {
+                if !parent_id.same(&Stamp::of(dst)?) {
                     return Err(err("Destination folder changed"));
                 }
                 all &= self.copy(&path, &dest, approved.as_ref(), copied)?;
             }
             if !directory {
-                let dir = File::options()
-                    .read(true)
-                    .custom_flags((OFlags::NOFOLLOW | OFlags::DIRECTORY).bits() as i32)
-                    .open(dst)?;
-                if !parent_id.same(&dir.metadata()?) {
+                let dir = sys::open_dir(dst)?;
+                if !parent_id.same(&Stamp::open(&dir)?) {
                     return Err(err("Destination folder changed"));
                 }
                 preserve(&dir, &meta, src)?;
@@ -669,15 +701,13 @@ impl Worker {
                 check_target(dst, approved)?;
                 self.trash.send(dst)?;
             }
-            symlink(value, dst)?;
+            symlink(&value, dst)?;
             own(dst, copied.is_some().then_some(&meta));
             self.advance(1, meta.len());
         } else if meta.is_file() {
-            let mut input = File::options()
-                .read(true)
-                .custom_flags((OFlags::NOFOLLOW | OFlags::NONBLOCK).bits() as i32)
-                .open(src)?;
-            if !Stamp::new(&meta).same(&input.metadata()?) {
+            let mut input = sys::open_link(src)?;
+            let source = Stamp::new(src, &meta);
+            if !source.same(&Stamp::open(&input)?) {
                 return Err(err("Source changed"));
             }
             let mut tmp =
@@ -692,7 +722,7 @@ impl Worker {
                 tmp.write_all(&buf[..n])?;
                 self.advance(0, n as u64);
             }
-            if Stamp::new(&meta) != Stamp::new(&input.metadata()?) {
+            if source != Stamp::open(&input)? {
                 return Err(err("Source changed"));
             }
             // The owner first: a new one clears the bits that preserve sets.
@@ -717,8 +747,8 @@ impl Worker {
             entries.push(Copied {
                 src: src.into(),
                 dst: dst.into(),
-                source: Stamp::new(&meta),
-                target: Stamp::new(&dst.symlink_metadata()?),
+                source: Stamp::new(src, &meta),
+                target: Stamp::of(dst)?,
                 directory: meta.is_dir(),
             });
         }
@@ -735,9 +765,8 @@ struct Copied {
 }
 impl Copied {
     fn validate(&self, preflight: bool) -> io::Result<()> {
-        let m = self.src.symlink_metadata()?;
-        if !self.source.same(&m)
-            || ((!self.directory || preflight) && Stamp::new(&m) != self.source)
+        let now = Stamp::of(&self.src)?;
+        if !self.source.same(&now) || ((!self.directory || preflight) && now != self.source)
         {
             return Err(err(format!("Source changed: {}", self.src.display())));
         }
@@ -747,7 +776,7 @@ impl Copied {
 }
 fn check_target(dst: &Path, approved: Option<&Stamp>) -> io::Result<Option<Metadata>> {
     match dst.symlink_metadata() {
-        Ok(m) if approved.is_some_and(|s| s == &Stamp::new(&m)) => Ok(Some(m)),
+        Ok(m) if approved.is_some_and(|s| s == &Stamp::new(dst, &m)) => Ok(Some(m)),
         Err(e) if approved.is_none() && e.kind() == io::ErrorKind::NotFound => Ok(None),
         _ => Err(err(format!("Destination changed: {}", dst.display()))),
     }
@@ -755,7 +784,7 @@ fn check_target(dst: &Path, approved: Option<&Stamp>) -> io::Result<Option<Metad
 fn replace(tmp: tempfile::NamedTempFile, dst: &Path, approved: &Stamp) -> io::Result<()> {
     // Exchange keeps the displaced inode recoverable until its identity
     // has been checked. A plain rename would destroy a concurrent edit.
-    let exchange = || renameat_with(CWD, tmp.path(), CWD, dst, RenameFlags::EXCHANGE);
+    let exchange = || sys::exchange(tmp.path(), dst);
     exchange()?;
     if let Err(e) = check_target(tmp.path(), Some(approved)) {
         if exchange().is_err() {
@@ -773,34 +802,30 @@ fn replace(tmp: tempfile::NamedTempFile, dst: &Path, approved: &Stamp) -> io::Re
 /// copies belongs to the owner of the folder it lands in.
 fn own(dst: &Path, moved: Option<&Metadata>) {
     match moved.filter(|_| crate::admin::elevated()) {
+        #[cfg(unix)]
         Some(m) => {
+            use std::os::unix::fs::MetadataExt;
             let _ = std::os::unix::fs::lchown(dst, Some(m.uid()), Some(m.gid()));
         }
-        None => crate::admin::adopt(dst),
+        _ => crate::admin::adopt(dst),
     }
 }
 fn preserve(dst: &File, m: &Metadata, src: &Path) -> io::Result<()> {
-    use xattr::FileExt;
-    dst.set_permissions(fs::Permissions::from_mode(m.mode() & 0o777))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        dst.set_permissions(fs::Permissions::from_mode(m.permissions().mode() & 0o777))?;
+    }
+    sys::copy_attrs(src, dst);
     dst.set_times(
         fs::FileTimes::new()
             .set_modified(m.modified()?)
             .set_accessed(m.accessed()?),
     )?;
-    if let Ok(keys) = xattr::list(src) {
-        for key in keys {
-            if key.as_encoded_bytes().starts_with(b"user.")
-                && let Ok(Some(v)) = xattr::get(src, &key)
-            {
-                let _ = dst.set_xattr(&key, &v);
-            }
-        }
+    // Last, because nothing can be written once this is set.
+    #[cfg(windows)]
+    if m.is_file() && m.permissions().readonly() {
+        dst.set_permissions(m.permissions())?;
     }
     Ok(())
-}
-fn open_dir(p: &Path) -> io::Result<File> {
-    File::options()
-        .read(true)
-        .custom_flags((OFlags::NOFOLLOW | OFlags::DIRECTORY).bits() as i32)
-        .open(p)
 }

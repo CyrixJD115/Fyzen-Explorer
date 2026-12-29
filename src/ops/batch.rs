@@ -126,6 +126,15 @@ impl<'a> Rule<'a> {
         Some(new)
     }
 }
+/// Whether another file has this name. A Mac or Windows finds "Photo" when it
+/// is asked for "photo", and that is the file itself.
+fn taken(source: &Path, target: &Path) -> bool {
+    let Ok(there) = Stamp::of(target) else {
+        return false;
+    };
+    let case = name(source).to_lowercase() == name(target).to_lowercase();
+    !(case && Stamp::of(source).is_ok_and(|own| own.same(&there)))
+}
 pub(super) fn preview(paths: &[PathBuf], rule: &Value) -> Value {
     let rule = Rule::new(rule);
     let sources: HashSet<_> = paths.iter().collect();
@@ -145,7 +154,7 @@ pub(super) fn preview(paths: &[PathBuf], rule: &Value) -> Value {
                     let target = p.with_file_name(&new);
                     if !targets.insert(target.clone()) {
                         "repetido"
-                    } else if exists(&target) && !sources.contains(&target) {
+                    } else if taken(p, &target) && !sources.contains(&target) {
                         "existe"
                     } else {
                         ""

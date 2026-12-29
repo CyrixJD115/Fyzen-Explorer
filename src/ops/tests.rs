@@ -1,7 +1,13 @@
 //! Exercise the real queue, including confirmation and conflict round trips.
 //! Trash is injected per test. No test enumerates the user's XDG trash.
 use super::*;
+#[cfg(unix)]
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use tempfile::{TempDir, tempdir};
+
+fn symlink(target: impl AsRef<Path>, link: impl AsRef<Path>) -> io::Result<()> {
+    sys::symlink(target.as_ref(), link.as_ref())
+}
 
 fn fixture() -> (TempDir, Ops) {
     let d = tempdir().unwrap();
@@ -151,10 +157,11 @@ fn same_filesystem_move_and_occupied_undo() {
     let dst = d.path().join("out");
     fs::write(&src, "A").unwrap();
     fs::create_dir(&dst).unwrap();
-    let inode = src.metadata().unwrap().ino();
+    let inode = |p: &Path| sys::id_of(p, &p.metadata().unwrap());
+    let before = inode(&src);
     run(&mut ops, "mover", json!([[src], dst]));
     assert!(!src.exists());
-    assert_eq!(dst.join("x").metadata().unwrap().ino(), inode);
+    assert_eq!(inode(&dst.join("x")), before);
     fs::write(&src, "B").unwrap();
     run(&mut ops, "desfazer", json!([]));
     assert_eq!(fs::read_to_string(&src).unwrap(), "B");
@@ -241,30 +248,30 @@ fn recursive_copy_via_symlink_rejected() {
 #[test]
 fn trash_roundtrip_encoded_path_and_collision() {
     let (d, mut ops) = fixture();
-    let p = d.path().join("Résumé 100% #1\n.txt");
+    let odd = if cfg!(windows) { "Résumé 100% #1" } else { "Résumé 100% #1\n" };
+    let p = d.path().join(format!("{odd}.txt"));
     fs::write(&p, "original").unwrap();
     run(&mut ops, "lixeira", json!([[p]]));
     let trash = ops.trash.paths().pop().unwrap();
+    #[cfg(not(target_os = "macos"))]
     let ticket = ops.trash.bins()[0].ticket(&trash);
-    let body = fs::read_to_string(&ticket).unwrap();
-    assert!(
-        body.contains("%20")
-            && body.contains("%25")
-            && body.contains("%0A")
-            && body.contains("DeletionDate=")
-    );
+    #[cfg(target_os = "linux")]
+    {
+        let body = fs::read_to_string(&ticket).unwrap();
+        let parts = ["%20", "%25", "%0A", "DeletionDate="];
+        assert!(parts.iter().all(|part| body.contains(part)));
+    }
     assert_eq!(call(&mut ops, "lixeira", json!([[trash]])), -1);
     assert_eq!(call(&mut ops, "restaurar", json!([[p]])), -1);
     fs::write(&p, "other").unwrap();
     run(&mut ops, "restaurar", json!([[trash]]));
     assert_eq!(fs::read_to_string(&p).unwrap(), "other");
-    assert_eq!(fs::read_to_string(free_name_two(&p)).unwrap(), "original");
+    let second = p.with_file_name(format!("{odd} (2).txt"));
+    assert_eq!(fs::read_to_string(second).unwrap(), "original");
+    #[cfg(not(target_os = "macos"))]
     assert!(!ticket.exists());
     run(&mut ops, "desfazer", json!([]));
     assert_eq!(ops.trash.paths().len(), 1);
-    fn free_name_two(p: &Path) -> PathBuf {
-        p.with_file_name("Résumé 100% #1\n (2).txt")
-    }
 }
 #[test]
 fn trash_undo_and_confirmation_bound_to_snapshot() {
@@ -401,6 +408,10 @@ fn symbolic_permissions_recursive_and_undo() {
     for bad in ["999", "", "a+z", "rwx", "x+r", "u+x,"] {
         assert_eq!(metadata::apply_mode(0o600, bad, false), None)
     }
+}
+#[cfg(unix)]
+#[test]
+fn permissions_change_inside_but_never_through_links() {
     let (d, mut ops) = fixture();
     let dir = d.path().join("dir");
     fs::create_dir(&dir).unwrap();
@@ -428,12 +439,24 @@ fn symbolic_permissions_recursive_and_undo() {
         tr("erro.grupo")
     );
 }
+#[cfg(windows)]
+#[test]
+fn read_only_is_the_one_permission() {
+    let (d, mut ops) = fixture();
+    let p = d.path().join("file");
+    fs::write(&p, "").unwrap();
+    let locked = || p.metadata().unwrap().permissions().readonly();
+    assert_eq!(call(&mut ops, "alterarPermissoes", json!([p, "444"])), "");
+    assert!(locked());
+    run(&mut ops, "desfazer", json!([]));
+    assert!(!locked());
+}
 #[test]
 fn baloo_metadata_and_undo() {
     let (d, mut ops) = fixture();
     let p = d.path().join("file");
     fs::write(&p, "").unwrap();
-    if xattr::set(&p, "user.test", b"1").is_err() {
+    if sys::set_attr(&p, "user.test", Some(b"1")).is_err() {
         return;
     }
     assert_eq!(
@@ -448,17 +471,19 @@ fn baloo_metadata_and_undo() {
     assert_eq!(call(&mut ops, "adicionarTag", json!([[p], "α"])), "");
     assert_eq!(call(&mut ops, "definirAvaliacao", json!([[p], 99])), "");
     assert_eq!(call(&mut ops, "definirComentario", json!([[p], "wow"])), "");
+    use crate::items::{TAGS, decode_tags};
     let attr = |k: &str| {
-        xattr::get(&p, k)
+        sys::attr(&p, k)
             .unwrap()
             .map(|v| String::from_utf8(v).unwrap())
     };
-    assert_eq!(attr("user.xdg.tags").as_deref(), Some("bar,baz root,α"));
+    let tags = || decode_tags(&sys::attr(&p, TAGS).unwrap().unwrap());
+    assert_eq!(tags(), ["bar", "baz root", "α"]);
     assert_eq!(attr("user.baloo.rating").as_deref(), Some("10"));
     assert_eq!(attr("user.xdg.comment").as_deref(), Some("wow"));
     run(&mut ops, "desfazer", json!([]));
     assert_eq!(attr("user.xdg.comment"), None);
-    assert_eq!(attr("user.xdg.tags").as_deref(), Some("bar,baz root,α"));
+    assert_eq!(tags(), ["bar", "baz root", "α"]);
 }
 #[test]
 fn archive_roundtrip_and_existing_destination_collision() {
@@ -556,6 +581,7 @@ fn changing_source_or_destination_during_merge_keeps_source() {
         }
     }
 }
+#[cfg(target_os = "linux")]
 #[test]
 fn cross_device_move_and_undo_preserve_non_utf8_children() {
     use std::os::unix::ffi::OsStrExt;
@@ -581,6 +607,7 @@ fn cross_device_move_and_undo_preserve_non_utf8_children() {
     assert_eq!(fs::read_to_string(src.join(raw)).unwrap(), "payload");
     assert_eq!(fs::read_link(src.join("alias")).unwrap(), Path::new(raw));
 }
+#[cfg(target_os = "linux")]
 #[test]
 fn nested_non_utf8_conflict_keeps_both_names() {
     use std::os::unix::ffi::OsStrExt;
@@ -861,6 +888,7 @@ fn erasing_a_folder_reports_what_is_gone_and_stays_inside() {
     assert_eq!(fs::read_to_string(outside.join("keep")).unwrap(), "keep");
 }
 
+#[cfg(unix)]
 fn refused(ops: &mut Ops) -> Vec<Value> {
     let start = Instant::now();
     let mut events = vec![];
@@ -873,6 +901,7 @@ fn refused(ops: &mut Ops) -> Vec<Value> {
         thread::sleep(Duration::from_millis(3));
     }
 }
+#[cfg(unix)]
 #[test]
 fn what_is_refused_can_be_done_over() {
     if nix::unistd::geteuid().is_root() {
@@ -914,6 +943,7 @@ fn what_is_refused_can_be_done_over() {
     assert!(refused(&mut ops).is_empty());
     mode(&closed, 0o755);
 }
+#[cfg(unix)]
 #[test]
 fn ownership_of_own_files_opens_them_and_undoes() {
     let (d, mut ops) = fixture();
@@ -932,33 +962,34 @@ fn ownership_of_own_files_opens_them_and_undoes() {
     run(&mut ops, "desfazer", json!([]));
     assert_eq!((mode(&file), mode(&tool)), (0o040, 0o4555));
 }
+#[cfg(unix)]
 #[test]
 fn the_system_keeps_its_owner() {
-    for p in [
-        "/etc",
-        "/etc/sudoers",
-        "/usr/bin/sudo",
-        "/bin/sh",
-        "/home",
-        "/mnt",
-        "/run/media",
-        "/run/media/someone",
-        "/var/lib/pacman",
-        "/boot",
-    ] {
+    let mac = cfg!(target_os = "macos");
+    let kept: &[&str] = if mac {
+        &["/etc", "/usr/bin/sudo", "/System/x", "/Library/x", "/Users", "/Applications", "/Volumes"]
+    } else {
+        &["/etc", "/etc/sudoers", "/usr/bin/sudo", "/bin/sh", "/home", "/mnt", "/run/media", "/run/media/someone", "/var/lib/pacman", "/boot"]
+    };
+    for p in kept {
         assert!(owner::protected(Path::new(p)), "{p}");
     }
     let (d, _) = fixture();
-    symlink("/etc", d.path().join("innocent")).unwrap();
-    assert!(owner::protected(&d.path().join("innocent/passwd")));
+    // A Mac keeps temporary files among those of the system.
+    let place = if mac { sys::home().join(".fyzen-test-link") } else { d.path().join("innocent") };
+    let _ = fs::remove_file(&place);
+    symlink("/etc", &place).unwrap();
+    let (inside, itself) = (owner::protected(&place.join("passwd")), owner::protected(&place));
+    fs::remove_file(&place).unwrap();
+    assert!(inside);
     // The link itself may change hands.
-    assert!(!owner::protected(&d.path().join("innocent")));
-    for p in [
-        "/mnt/drive",
-        "/run/media/someone/USB",
-        "/srv/files",
-        "/opt/game",
-    ] {
+    assert!(!itself);
+    let free: &[&str] = if mac {
+        &["/Volumes/USB", "/Applications/Game.app", "/opt/homebrew/x"]
+    } else {
+        &["/mnt/drive", "/run/media/someone/USB", "/srv/files", "/opt/game"]
+    };
+    for p in free {
         assert!(!owner::protected(Path::new(p)), "{p}");
     }
 }

@@ -3,9 +3,9 @@
 
 use chrono::{Local, TimeZone};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
-use rustix::fs::{Access, access};
+use crate::sys;
 use serde_json::{Value, json};
-use std::{env, fmt::Write, fs, os::unix::fs::MetadataExt, path::Path};
+use std::{fmt::Write, fs, path::Path};
 use unicode_normalization::{UnicodeNormalization, char::canonical_combining_class};
 
 const COMPACTADOS: &[&str] = &[
@@ -207,13 +207,14 @@ pub fn date(timestamp: i64) -> String {
 }
 
 pub fn brief(path: &str) -> String {
-    if let Ok(home) = env::var("HOME")
-        && let Some(rest) = path.strip_prefix(&home)
-        && (rest.is_empty() || rest.starts_with('/'))
-    {
-        return format!("~{rest}");
+    let path = sys::slashes(path);
+    let home = sys::slashes(&sys::home().to_string_lossy());
+    match path.strip_prefix(&home) {
+        Some(rest) if home.len() > 1 && (rest.is_empty() || rest.starts_with('/')) => {
+            format!("~{rest}")
+        }
+        _ => path,
     }
-    path.to_string()
 }
 
 pub fn permissions(mode: u32) -> String {
@@ -245,10 +246,12 @@ pub fn quoted(text: &str) -> String {
 // QUrl::fromLocalFile(...).toString() preserves spaces and Unicode in the
 // display URL. Providers, unlike this display role, require full escaping.
 fn display_url(path: &str) -> String {
-    let mut output = String::from(if path.starts_with('/') {
-        "file://"
-    } else {
-        "file:"
+    let mut output = String::from(match path.as_bytes() {
+        // A share: file://server/folder.
+        [b'/', b'/', ..] if cfg!(windows) => "file:",
+        [b'/', ..] => "file://",
+        [_, b':', ..] if cfg!(windows) => "file:///",
+        _ => "file:",
     });
     for c in path.chars() {
         if c.is_ascii_control() || "\"#%<>?[\\]^`{|}".contains(c) {
@@ -261,28 +264,70 @@ fn display_url(path: &str) -> String {
 }
 
 pub fn tags(path: &str) -> Value {
-    let attr = |name: &str| {
-        let v = xattr::get_deref(path, name)
-            .ok()
-            .flatten()
-            .unwrap_or_default();
-        String::from_utf8_lossy(&v).into_owned()
-    };
-    let tags = attr("user.xdg.tags");
-    let tags: Vec<_> = tags
-        .split(',')
-        .map(str::trim)
-        .filter(|t| !t.is_empty())
-        .collect();
-    let rating = attr("user.baloo.rating")
+    let [tags, rating, comment] = sys::attrs(Path::new(path), [TAGS, RATING, COMMENT]);
+    let tags = decode_tags(&tags);
+    let rating = String::from_utf8_lossy(&rating)
         .trim()
         .parse::<i32>()
         .unwrap_or(0)
         .clamp(0, 10);
-    json!({"tags": tags, "avaliacao": rating, "comentario": attr("user.xdg.comment")})
+    json!({"tags": tags, "avaliacao": rating, "comentario": String::from_utf8_lossy(&comment)})
+}
+
+pub const RATING: &str = "user.baloo.rating";
+pub const COMMENT: &str = "user.xdg.comment";
+/// macOS has tags of its own, and Fyzen shows and sets the same ones.
+pub const TAGS: &str = if cfg!(target_os = "macos") {
+    "com.apple.metadata:_kMDItemUserTags"
+} else {
+    "user.xdg.tags"
+};
+#[cfg(not(target_os = "macos"))]
+pub fn decode_tags(bytes: &[u8]) -> Vec<String> {
+    let text = String::from_utf8_lossy(bytes);
+    let tags = text.split(',').map(str::trim).filter(|t| !t.is_empty());
+    tags.map(str::to_owned).collect()
+}
+#[cfg(not(target_os = "macos"))]
+pub fn encode_tags(tags: &[String]) -> Vec<u8> {
+    tags.join(",").into_bytes()
+}
+// The Finder keeps a list of names, each with the number of its colour.
+#[cfg(target_os = "macos")]
+const COLOURS: &[(&str, u8)] = &[
+    ("Red", 6),
+    ("Orange", 7),
+    ("Yellow", 5),
+    ("Green", 2),
+    ("Blue", 4),
+    ("Purple", 3),
+    ("Gray", 1),
+    ("Grey", 1),
+];
+#[cfg(target_os = "macos")]
+pub fn decode_tags(bytes: &[u8]) -> Vec<String> {
+    let list: Vec<String> = plist::from_bytes(bytes).unwrap_or_default();
+    let names = list.iter().filter_map(|t| t.split('\n').next());
+    names.filter(|t| !t.is_empty()).map(str::to_owned).collect()
+}
+#[cfg(target_os = "macos")]
+pub fn encode_tags(tags: &[String]) -> Vec<u8> {
+    let coloured: Vec<String> = tags
+        .iter()
+        .map(|t| match COLOURS.iter().find(|(name, _)| name == t) {
+            Some((_, colour)) => format!("{t}\n{colour}"),
+            None => format!("{t}\n0"),
+        })
+        .collect();
+    let mut out = vec![];
+    match plist::to_writer_binary(&mut out, &coloured) {
+        Ok(()) if !tags.is_empty() => out,
+        _ => vec![],
+    }
 }
 
 pub fn read(path: &str) -> Result<Value, String> {
+    let path = &sys::slashes(path)[..];
     let file = Path::new(path);
     let name = file.file_name().and_then(|n| n.to_str()).unwrap_or(path);
     let parent = file.parent().and_then(|p| p.to_str()).unwrap_or("/");
@@ -296,7 +341,9 @@ pub fn read(path: &str) -> Result<Value, String> {
     let broken = link && target_meta.is_none();
     let meta = target_meta.as_ref().unwrap_or(&link_meta);
     let dir = meta.is_dir();
-    let executable = meta.is_file() && meta.mode() & 0o111 != 0;
+    let executable = sys::executable(file, meta);
+    let (changed, nanos) = sys::modified(meta);
+    let (dev, ino) = sys::id_of(file, &link_meta);
     let (mut mime, description, mut icon, mut generic) = crate::mime(path);
     if dir {
         mime = "inode/directory".into();
@@ -318,7 +365,7 @@ pub fn read(path: &str) -> Result<Value, String> {
             || mime.starts_with("video/")
             || mime == "application/pdf")
     {
-        format!("image://miniatura/{}?m={}", quoted(path), meta.mtime())
+        format!("image://miniatura/{}?m={}", quoted(path), changed)
     } else {
         String::new()
     };
@@ -328,12 +375,12 @@ pub fn read(path: &str) -> Result<Value, String> {
         "url": display_url(path),
         "ehPasta": dir,
         "ehLink": link,
-        "alvoLink": target.to_string_lossy(),
-        "oculto": name.starts_with('.'),
-        "tamanho": if dir {-1} else {meta.size() as i64},
-        "tamanhoTexto": if dir {String::new()} else {size(meta.size())},
-        "modificado": meta.mtime().saturating_mul(1000).saturating_add(meta.mtime_nsec()/1_000_000),
-        "modificadoTexto": date(meta.mtime()),
+        "alvoLink": sys::slashes(&target.to_string_lossy()),
+        "oculto": sys::hidden(name, Some(&link_meta)),
+        "tamanho": if dir {-1} else {meta.len() as i64},
+        "tamanhoTexto": if dir {String::new()} else {size(meta.len())},
+        "modificado": changed.saturating_mul(1000).saturating_add(nanos / 1_000_000),
+        "modificadoTexto": date(changed),
         "mime": mime,
         "tipo": if description.is_empty() {&mime} else {&description},
         "grupo": group(&mime, dir, executable),
@@ -346,10 +393,11 @@ pub fn read(path: &str) -> Result<Value, String> {
         "subpastasTotal": -1,
         "arquivosTotal": -1,
         "subpastasEstado": "",
-        "codigo": code(link_meta.ino(),link_meta.dev()),
-        "permissoes": permissions(meta.mode()),
-        "legivel": access(path, Access::READ_OK).is_ok(),
-        "gravavel": access(path, Access::WRITE_OK).is_ok(),
+        "codigo": code(ino, dev),
+        "permissoes": sys::rights(meta),
+        // Opening every file to know would wake the virus scanner of Windows.
+        "legivel": cfg!(windows) && !dir && !broken || sys::readable(file, dir),
+        "gravavel": sys::writable(file, meta),
         "selecionado": false,
         "pastaPai": parent,
         "local": brief(parent),

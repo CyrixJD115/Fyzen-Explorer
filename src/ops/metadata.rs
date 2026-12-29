@@ -1,37 +1,45 @@
 use super::*;
-use nix::unistd::{Group, getgid, getgroups};
-use rustix::fs::{Mode, OFlags, open};
-use std::os::fd::AsRawFd;
+use crate::items::{COMMENT, RATING, TAGS, decode_tags, encode_tags};
 use walkdir::WalkDir;
 use worker::Worker;
 
+/// The groups a file may be given to.
+#[cfg(unix)]
 pub fn groups() -> Vec<String> {
-    let mut ids = getgroups().unwrap_or_default();
-    ids.push(getgid());
+    use nix::unistd::{Gid, Group};
+    let ids = sys::unix::groups().into_iter();
     let mut names: Vec<_> = ids
-        .into_iter()
-        .filter_map(|gid| Group::from_gid(gid).ok().flatten().map(|g| g.name))
+        .filter_map(|gid| Group::from_gid(Gid::from_raw(gid)).ok().flatten())
+        .map(|g| g.name)
         .collect();
     names.sort_unstable();
     names.dedup();
     names
 }
+#[cfg(windows)]
+pub fn groups() -> Vec<String> {
+    vec![]
+}
+#[cfg(windows)]
+pub(super) fn group(_args: &Value) -> (Value, bool) {
+    (json!(tr("erro.grupo")), false)
+}
 /// The message, and whether it was for want of permission.
+#[cfg(unix)]
 pub(super) fn group(args: &Value) -> (Value, bool) {
-    let Some(g) = Group::from_name(strval(&args[1]))
+    use nix::unistd::Group;
+    let mine = sys::unix::groups();
+    let Some(gid) = Group::from_name(strval(&args[1]))
         .ok()
         .flatten()
-        .filter(|g| {
-            crate::admin::elevated()
-                || g.gid == getgid()
-                || getgroups().unwrap_or_default().contains(&g.gid)
-        })
+        .map(|g| g.gid.as_raw())
+        .filter(|gid| crate::admin::elevated() || mine.contains(gid))
     else {
         return (json!(tr("erro.grupo")), false);
     };
     let errors: Vec<_> = paths(&args[0])
         .iter()
-        .filter_map(|p| std::os::unix::fs::lchown(p, None, Some(g.gid.as_raw())).err())
+        .filter_map(|p| std::os::unix::fs::lchown(p, None, Some(gid)).err())
         .collect();
     let denied = |e: &io::Error| e.kind() == io::ErrorKind::PermissionDenied;
     if errors.is_empty() {
@@ -83,34 +91,21 @@ pub(super) fn apply_mode(mut mode: u32, rule: &str, directory: bool) -> Option<u
     Some(mode)
 }
 pub(super) fn set_mode(p: &Path, mode: u32, expected: &Stamp) -> io::Result<()> {
-    // Pin the inode, even for mode 000. A second pathname lookup after lstat
-    // could otherwise follow a symlink swapped in during recursive chmod.
-    let file = File::from(open(
-        p,
-        OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-        Mode::empty(),
-    )?);
-    let m = file.metadata()?;
-    if m.is_symlink() || !expected.same(&m) {
-        return Err(err("Target changed"));
-    }
-    fs::set_permissions(
-        format!("/proc/self/fd/{}", file.as_raw_fd()),
-        fs::Permissions::from_mode(mode),
-    )
+    sys::set_mode(p, mode, |id| id == expected.id).map(drop)
 }
 fn change_mode(p: &Path, rule: &str) -> io::Result<Option<Change>> {
     let m = p.symlink_metadata()?;
     if m.is_symlink() {
         return Ok(None);
     }
-    let old = m.mode() & 0o7777;
+    let old = sys::mode(&m) & 0o7777;
     let mode = apply_mode(old, rule, m.is_dir()).ok_or_else(|| err("Invalid permissions"))?;
     if old == mode {
         return Ok(None);
     }
-    set_mode(p, mode, &Stamp::new(&m))?;
-    Ok(Some(Change::Mode(p.into(), Stamp::new(&m), old)))
+    let stamp = Stamp::new(p, &m);
+    set_mode(p, mode, &stamp)?;
+    Ok(Some(Change::Mode(p.into(), stamp, old)))
 }
 pub(super) fn modes(
     w: &mut Worker,
@@ -145,17 +140,8 @@ pub(super) fn modes(
     }
     Ok(())
 }
-const TAGS: &str = "user.xdg.tags";
-const RATING: &str = "user.baloo.rating";
-const COMMENT: &str = "user.xdg.comment";
 pub(super) fn attr(p: &Path, key: &str, bytes: Option<&[u8]>) -> io::Result<()> {
-    if let Some(v) = bytes {
-        return xattr::set(p, key, v);
-    }
-    match xattr::remove(p, key) {
-        Err(e) if matches!(e.raw_os_error(), Some(61 | 95)) => Ok(()),
-        other => other,
-    }
+    sys::set_attr(p, key, bytes)
 }
 fn write_tag(
     p: &Path,
@@ -164,20 +150,20 @@ fn write_tag(
     key: &'static str,
     known: &mut Vec<String>,
 ) -> io::Result<Change> {
-    let stamp = Stamp::new(&p.symlink_metadata()?);
-    let old = xattr::get(p, key)?;
+    let stamp = Stamp::of(p)?;
+    let old = sys::attr(p, key)?;
     let value = match key {
         RATING => {
             let rating = arg.as_i64().unwrap_or(0).clamp(0, 10);
             if rating == 0 {
-                String::new()
+                vec![]
             } else {
-                rating.to_string()
+                rating.to_string().into_bytes()
             }
         }
-        COMMENT => strval(arg).to_owned(),
+        COMMENT => strval(arg).as_bytes().to_vec(),
         _ => {
-            let previous = String::from_utf8_lossy(old.as_deref().unwrap_or_default());
+            let previous = decode_tags(old.as_deref().unwrap_or_default());
             let mut tags = vec![];
             let mut add = |s: &str| {
                 let value = s.trim().replace(',', " ");
@@ -190,8 +176,8 @@ fn write_tag(
                     add(strval(tag))
                 }
             } else {
-                for tag in previous.split(',') {
-                    if method != "removerTag" || tag.trim() != strval(arg) {
+                for tag in &previous {
+                    if method != "removerTag" || tag != strval(arg) {
                         add(tag)
                     }
                 }
@@ -204,10 +190,10 @@ fn write_tag(
                     known.push(tag.clone())
                 }
             }
-            tags.join(",")
+            encode_tags(&tags)
         }
     };
-    attr(p, key, (!value.is_empty()).then_some(value.as_bytes()))?;
+    attr(p, key, (!value.is_empty()).then_some(&value[..]))?;
     Ok(Change::Attr(p.into(), stamp, key, old))
 }
 impl Ops {

@@ -1,5 +1,6 @@
 use super::*;
 use std::{
+    env,
     os::unix::fs::{PermissionsExt, symlink},
     process::Command,
 };

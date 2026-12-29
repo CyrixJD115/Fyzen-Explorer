@@ -14,6 +14,10 @@ pub(super) fn create(base: &str, name: &str) -> Result<Value, String> {
     if !Path::new(base).is_absolute() || Path::new(name).file_name() != Some(name.as_ref()) {
         return Err("Enter a single folder name.".into());
     }
+    // Windows would read "a:b" as something other than a name.
+    if cfg!(windows) && name.contains(['\\', ':']) {
+        return Err("Enter a single folder name.".into());
+    }
     let path = Path::new(base).join(name);
     fs::create_dir(&path).map_err(|e| e.to_string())?;
     Ok(json!(path))

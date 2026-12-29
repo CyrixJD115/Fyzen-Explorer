@@ -7,6 +7,7 @@ mod items;
 mod ops;
 mod qt;
 mod settings;
+mod sys;
 
 use qt::{cancelled, image_size, mime, partial};
 use serde_json::{Value, json};
@@ -14,9 +15,8 @@ use settings::tr;
 use std::{
     cell::RefCell,
     env, fs,
-    os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
-    process::{Command, ExitCode},
+    process::ExitCode,
 };
 
 thread_local! {
@@ -24,7 +24,8 @@ thread_local! {
     static QUEUE: RefCell<ops::Ops> = RefCell::default();
 }
 fn call(method: &str, args: &Value) -> Result<Value, String> {
-    admin::route(method, args).unwrap_or_else(|| local(method, args))
+    let reply = admin::route(method, args).unwrap_or_else(|| local(method, args));
+    reply.map(sys::outgoing)
 }
 fn local(method: &str, args: &Value) -> Result<Value, String> {
     if let Some(reply) = browser::call(method, args) {
@@ -59,14 +60,12 @@ fn local(method: &str, args: &Value) -> Result<Value, String> {
             Ok(serde_json::from_str(include_str!("../shortcuts.json")).expect("bundled shortcuts"))
         }
         "show" => Ok(group_paths(&args[0], args[1] == true)),
-        "sameDevice" => Ok(json!(
-            fs::symlink_metadata(args[0].as_str().unwrap_or_default())
-                .and_then(|a| fs::metadata(args[1].as_str().unwrap_or_default())
-                    .map(|b| a.dev() == b.dev()))
-                .unwrap_or(false)
-        )),
+        "sameDevice" => Ok(json!(sys::same_drive(
+            Path::new(args[0].as_str().unwrap_or_default()),
+            Path::new(args[1].as_str().unwrap_or_default()),
+        ))),
         "novaJanela" => {
-            let mut cmd = Command::new(env::current_exe().map_err(|e| e.to_string())?);
+            let mut cmd = sys::command(sys::program().map_err(|e| e.to_string())?);
             cmd.arg("--no-dbus");
             if args[1] == true {
                 cmd.arg("--cyberkde");
@@ -103,7 +102,7 @@ fn local_path(input: &str) -> Option<PathBuf> {
         return url::Url::parse(input).ok()?.to_file_path().ok();
     }
     let path = if input == "~" || input.starts_with("~/") {
-        dirs::home_dir()?.join(input[1..].trim_start_matches('/'))
+        sys::home().join(input[1..].trim_start_matches('/'))
     } else {
         PathBuf::from(input)
     };
@@ -134,9 +133,11 @@ fn group_paths(paths: &Value, select_items: bool) -> Value {
         let dir = if !select {
             &path
         } else {
-            path.parent().unwrap_or(Path::new("/"))
+            path.parent().unwrap_or(&path)
         };
-        let entries = groups.entry(dir.to_string_lossy()).or_insert(json!([]));
+        let entries = groups
+            .entry(sys::slashes(&dir.to_string_lossy()))
+            .or_insert(json!([]));
         if select && let Some(list) = entries.as_array_mut() {
             list.push(json!(path));
         }
@@ -244,7 +245,9 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Option<Value>, Stri
     {
         return Err("Run --portal on its own".into());
     }
-    opts["home"] = json!(dirs::home_dir().unwrap_or_else(|| "/".into()));
+    opts["home"] = json!(sys::slashes(&sys::home().to_string_lossy()));
+    opts["sistema"] = json!(sys::NAME);
+    opts["config"] = json!(sys::slashes(&settings::config().to_string_lossy()));
     opts["captura"] = json!(opts["capture"] != "");
 
     Ok(Some(opts))
@@ -254,8 +257,10 @@ fn main() -> ExitCode {
         .skip(1)
         .map(|s| s.into_string())
         .collect::<Result<Vec<_>, _>>();
-    if matches!(args.as_deref(), Ok([only]) if only == admin::FLAG) {
-        return admin::helper();
+    if let Ok([flag, rest @ ..]) = args.as_deref()
+        && flag == admin::FLAG
+    {
+        return admin::helper(rest);
     }
     let result = args
         .map_err(|_| "Non-UTF-8 arguments cannot be represented in QML".to_string())
@@ -273,7 +278,6 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::unix::fs::symlink;
     use tempfile::tempdir;
 
     fn parse(args: &[&str]) -> Result<Value, String> {
@@ -323,7 +327,7 @@ mod tests {
         let dangling = tmp.path().join("broken");
         fs::create_dir(&dir).unwrap();
         fs::write(&file, "Hello").unwrap();
-        symlink("missing", &dangling).unwrap();
+        sys::symlink(Path::new("missing"), &dangling).unwrap();
         let file_url = url::Url::from_file_path(&file).unwrap().to_string();
         let request = json!([dir, file_url, dangling, "trash:/", "recentdocuments:/"]);
         let opened = group_paths(&request, false);

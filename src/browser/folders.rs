@@ -1,10 +1,9 @@
 //! Directory badges and the first eight subfolders displayed on a stack.
-use crate::{cancelled, items, partial};
+use crate::{cancelled, items, partial, sys};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
     fs,
-    os::unix::fs::{DirEntryExt, MetadataExt},
     path::Path,
     sync::{LazyLock, Mutex},
     time::{Duration, Instant},
@@ -13,55 +12,16 @@ use std::{
 const LIMIT: usize = 999;
 const MAX_SCAN: usize = 50_000;
 const STACK_DEPTH: usize = 8;
-const NETWORK: &[&str] = &[
-    "nfs",
-    "nfs4",
-    "cifs",
-    "smb3",
-    "smbfs",
-    "sshfs",
-    "davfs",
-    "fuse.davfs2",
-    "fuse.rclone",
-    "9p",
-    "afs",
-    "ceph",
-    "glusterfs",
-    "fuse.glusterfs",
-    "fuse.gvfsd-fuse",
-    "ncpfs",
-    "fuse.s3fs",
-    "fuse.curlftpfs",
-    "fuse.smbnetfs",
-    "fuse.onedriver",
-    "fuse.gcsfuse",
-    "lustre",
-    "beegfs",
-    "fuse.juicefs",
-];
 
 #[derive(Default)]
 struct Mounts {
     checked: Option<Instant>,
-    entries: Vec<(String, bool)>,
+    entries: Vec<sys::Mount>,
 }
 
 impl Mounts {
-    fn parse(text: &str) -> Self {
-        let mut entries: Vec<_> = text
-            .lines()
-            .filter_map(|s| {
-                let mut parts = s.split_whitespace();
-                let path = parts
-                    .nth(1)?
-                    .replace("\\040", " ")
-                    .replace("\\011", "\t")
-                    .replace("\\134", "\\");
-                let fs = parts.next()?;
-                Some((path, NETWORK.contains(&fs) || fs.starts_with("fuse.sshfs")))
-            })
-            .collect();
-        entries.sort_by_key(|(p, _)| std::cmp::Reverse(p.len()));
+    fn new(mut entries: Vec<sys::Mount>) -> Self {
+        entries.sort_by_key(|m| std::cmp::Reverse(m.path.as_os_str().len()));
         Self {
             checked: Some(Instant::now()),
             entries,
@@ -71,8 +31,8 @@ impl Mounts {
     fn remote(&self, path: &str) -> bool {
         self.entries
             .iter()
-            .find(|(mount, _)| Path::new(path).starts_with(mount))
-            .is_some_and(|(_, remote)| *remote)
+            .find(|mount| Path::new(path).starts_with(&mount.path))
+            .is_some_and(|mount| mount.remote)
     }
 }
 
@@ -83,11 +43,17 @@ pub fn remote(path: &str) -> bool {
         .checked
         .is_none_or(|t| t.elapsed() >= Duration::from_secs(2))
     {
-        *mounts = Mounts::parse(&fs::read_to_string("/proc/mounts").unwrap_or_default());
+        *mounts = Mounts::new(sys::mounts());
     }
     mounts.remote(path)
 }
 
+/// Whether a file is hidden. Only macOS and Windows have to look further than
+/// its name.
+pub fn concealed(entry: &fs::DirEntry, name: &str) -> bool {
+    let meta = if cfg!(target_os = "linux") { None } else { entry.metadata().ok() };
+    sys::hidden(name, meta.as_ref())
+}
 pub fn count(path: &str, hidden: bool) -> usize {
     if remote(path) {
         return 0;
@@ -96,7 +62,7 @@ pub fn count(path: &str, hidden: bool) -> usize {
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|e| hidden || !e.file_name().as_encoded_bytes().starts_with(b"."))
+        .filter(|e| hidden || !concealed(e, &e.file_name().to_string_lossy()))
         .take(LIMIT + 1)
         .count()
 }
@@ -127,8 +93,10 @@ fn preview(path: &str, hidden: bool) -> std::io::Result<Value> {
     }
     let meta = fs::metadata(path)?;
     let key = (path.to_string(), hidden);
-    let version = (meta.dev(), meta.ino(), meta.mtime(), meta.mtime_nsec());
-    type Cache = HashMap<(String, bool), ((u64, u64, i64, i64), Value)>;
+    let id = sys::id_of(Path::new(path), &meta);
+    let version = (id, sys::modified(&meta));
+    type Version = ((u64, u64), (i64, i64));
+    type Cache = HashMap<(String, bool), (Version, Value)>;
     static CACHE: LazyLock<Mutex<Cache>> = LazyLock::new(Mutex::default);
     if let Ok(cache) = CACHE.lock()
         && let Some((v, result)) = cache.get(&key)
@@ -151,20 +119,20 @@ fn preview(path: &str, hidden: bool) -> std::io::Result<Value> {
         let Ok(name) = entry.file_name().into_string() else {
             continue;
         };
-        if !hidden && name.starts_with('.') {
+        if !hidden && concealed(&entry, &name) {
             continue;
         }
         let kind = entry.file_type()?;
         if kind.is_dir() || (kind.is_symlink() && entry.path().is_dir()) {
-            dirs.push((name, entry.ino()));
+            dirs.push(name);
         } else {
             files += 1
         }
     }
-    dirs.sort_by_cached_key(|(name, _)| items::natural(name));
+    dirs.sort_by_cached_key(|name| items::natural(name));
     let start = Instant::now();
     let mut samples = Vec::new();
-    for (name, ino) in dirs.iter().take(STACK_DEPTH) {
+    for name in dirs.iter().take(STACK_DEPTH) {
         let sub = Path::new(path).join(name);
         let Some(child) = sub.to_str() else { continue };
         let n = if start.elapsed() < Duration::from_millis(800) && !remote(child) {
@@ -172,8 +140,11 @@ fn preview(path: &str, hidden: bool) -> std::io::Result<Value> {
         } else {
             -1
         };
+        let (dev, ino) = sub
+            .symlink_metadata()
+            .map_or((0, 0), |m| sys::id_of(&sub, &m));
         samples.push(
-            json!({"nome":name,"caminho":child,"itens":n,"codigo":items::code(*ino,meta.dev())}),
+            json!({"nome":name,"caminho":sys::slashes(child),"itens":n,"codigo":items::code(ino, dev)}),
         );
     }
     let result = json!({"subpastas":samples,"subpastasTotal":dirs.len(),"arquivosTotal":files,"subpastasEstado":state});
@@ -207,7 +178,16 @@ mod tests {
 
     #[test]
     fn nested_mount_priority() {
-        let m = Mounts::parse("a / ext4\nb /net\\040share nfs4\nc /net\\040share/local ext4\n");
+        let mount = |path: &str, remote| sys::Mount {
+            path: path.into(),
+            remote,
+            local_disk: !remote,
+        };
+        let m = Mounts::new(vec![
+            mount("/", false),
+            mount("/net share", true),
+            mount("/net share/local", false),
+        ]);
         assert!(m.remote("/net share/photos"));
         assert!(!m.remote("/net share/local"));
         assert!(!m.remote("/net share2/other"));

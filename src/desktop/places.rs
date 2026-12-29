@@ -2,18 +2,36 @@
 use super::*;
 use std::{
     collections::HashSet,
-    os::unix::fs::MetadataExt,
     path::Component,
-    process::Command,
     sync::{LazyLock, Mutex, OnceLock},
 };
 use url::Url;
+
+#[cfg_attr(target_os = "linux", path = "devices/linux.rs")]
+#[cfg_attr(target_os = "macos", path = "devices/macos.rs")]
+#[cfg_attr(windows, path = "devices/windows.rs")]
+mod disks;
+
+/// What a tool says, or its own complaint.
+#[cfg(unix)]
+fn output(cmd: &mut std::process::Command) -> Result<String, String> {
+    let out = cmd.output().map_err(|e| e.to_string())?;
+    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim().to_owned();
+    match text(&out.stderr) {
+        _ if out.status.success() => Ok(text(&out.stdout)),
+        message if message.is_empty() => Err(tr("erro.dispositivo").into()),
+        message => Err(message),
+    }
+}
 
 type Folder = (PathBuf, &'static str);
 fn folders() -> &'static [Folder] {
     static DIRS: OnceLock<Vec<Folder>> = OnceLock::new();
     DIRS.get_or_init(|| {
         let mut result = vec![(home(), "user-home")];
+        // An app's own folders of a Mac are for everyone, and at the top.
+        #[cfg(target_os = "macos")]
+        result.push(("/Applications".into(), "folder-applications"));
         for (dir, fallback, icon) in [
             (dirs::desktop_dir(), "Desktop", "user-desktop"),
             (dirs::document_dir(), "Documents", "folder-documents"),
@@ -23,6 +41,7 @@ fn folders() -> &'static [Folder] {
             (dirs::video_dir(), "Videos", "folder-videos"),
         ] {
             let path = dir.unwrap_or_else(|| home().join(fallback));
+            let path = PathBuf::from(crate::sys::slashes(&path.to_string_lossy()));
             if !result.iter().any(|(p, _)| *p == path) {
                 result.push((path, icon));
             }
@@ -49,7 +68,7 @@ fn local_file(url: &str) -> Option<String> {
         .into_os_string()
         .into_string()
         .ok()?;
-    (!path.contains('\0')).then_some(path)
+    (!path.contains('\0')).then(|| crate::sys::slashes(&path))
 }
 
 fn bookmarks<T>(
@@ -74,6 +93,7 @@ fn bookmarks<T>(
         .collect()
 }
 
+#[cfg(target_os = "linux")]
 fn recent_from(file: &Path, limit: usize) -> Vec<String> {
     let mut list = bookmarks(file, |node, path| {
         let date = node
@@ -91,13 +111,24 @@ fn recent_from(file: &Path, limit: usize) -> Vec<String> {
         .collect()
 }
 
+#[cfg(target_os = "linux")]
 pub fn recent(limit: usize) -> Vec<String> {
     recent_from(&data().join("recently-used.xbel"), limit)
 }
+/// Files or folders to watch for new recent files.
+#[cfg(target_os = "linux")]
+pub fn recent_sources() -> Vec<PathBuf> {
+    vec![data().join("recently-used.xbel")]
+}
+#[cfg(not(target_os = "linux"))]
+pub use disks::{recent, recent_sources};
 
 fn code(path: &str) -> String {
     fs::metadata(path)
-        .map(|st| items::code(st.ino(), st.dev()))
+        .map(|st| {
+            let (dev, ino) = crate::sys::id_of(Path::new(path), &st);
+            items::code(ino, dev)
+        })
         .unwrap_or_else(|_| "0x000000".into())
 }
 
@@ -173,81 +204,6 @@ pub(super) fn sidebar(additional: &[&str]) -> Value {
     ])
 }
 
-fn visit(d: &Value, parent: &Value, result: &mut Vec<Value>) {
-    for child in d["children"].as_array().into_iter().flatten() {
-        visit(child, d, result);
-    }
-    let fs = string(&d["fstype"]);
-    if d["type"] == "loop"
-        || matches!(
-            fs,
-            "" | "swap" | "crypto_LUKS" | "LVM2_member" | "linux_raid_member"
-        )
-    {
-        return;
-    }
-    let mounts = strings(&d["mountpoints"]);
-    if mounts
-        .iter()
-        .any(|&p| matches!(p, "/boot" | "/boot/efi" | "[SWAP]") || p.starts_with("/snap"))
-    {
-        return;
-    }
-    // lsblk emits one mountpoint per Btrfs subvolume in reverse mount order.
-    let mnt = if mounts.contains(&"/") {
-        "/"
-    } else {
-        mounts.first().copied().unwrap_or_default()
-    };
-    let removable = [d, parent]
-        .iter()
-        .any(|item| item["rm"] == true || item["hotplug"] == true);
-    let bytes = d["size"].as_u64().unwrap_or_default();
-    let title = string(&d["label"]);
-    let device_name = string(&d["name"]);
-    let path = d["path"]
-        .as_str()
-        .map(str::to_owned)
-        .unwrap_or_else(|| format!("/dev/{device_name}"));
-    let (free, used) = usage(mnt).map_or((-1, -1.), |(_, free, used)| (free as i64, used));
-    result.push(json!({
-        "nome":if !title.is_empty(){title.to_owned()}else{format!("{} {fs}",items::size(bytes))},
-        "caminho":mnt,"dispositivo":path,"montado":!mnt.is_empty(),"removivel":removable,"sistema":fs,
-        "tamanho":bytes,"livre":free,"uso":used,"raiz":mnt=="/","codigo":format!("DEV_{}",device_name.to_uppercase()),
-        "icone":if removable {"drive-removable-media-usb"} else if mnt=="/" {"drive-harddisk-root"}else{"drive-harddisk"},
-        "modelo":parent["model"].as_str().or_else(||d["model"].as_str()).unwrap_or_default()
-    }));
-}
-
-fn probe() -> Vec<Value> {
-    let Ok(output) = bounded_command("lsblk")
-        .args([
-            "-J",
-            "-b",
-            "-o",
-            "NAME,PATH,LABEL,SIZE,FSTYPE,MOUNTPOINTS,RM,HOTPLUG,TYPE,MODEL",
-        ])
-        .output()
-    else {
-        return vec![];
-    };
-    let Ok(tree) = serde_json::from_slice::<Value>(&output.stdout) else {
-        return vec![];
-    };
-    let mut result = Vec::new();
-    for entry in tree["blockdevices"].as_array().into_iter().flatten() {
-        visit(entry, &Value::Null, &mut result);
-    }
-    result.sort_by_cached_key(|d| {
-        (
-            d["raiz"] != true,
-            d["removivel"] == true,
-            items::natural(string(&d["nome"])),
-        )
-    });
-    result
-}
-
 // Test fixture mode never runs lsblk or udisksctl, including on parse failure.
 fn fake_from(file: &Path) -> Vec<Value> {
     let list: Vec<Value> = fs::read(file)
@@ -284,7 +240,7 @@ fn fake_from(file: &Path) -> Vec<Value> {
     result
 }
 static FAKE: LazyLock<Option<Mutex<Vec<Value>>>> = LazyLock::new(|| {
-    env::var_os("FYZEN_DEVICES")
+    std::env::var_os("FYZEN_DEVICES")
         .filter(|v| !v.is_empty())
         .map(|p| Mutex::new(fake_from(Path::new(&p))))
 });
@@ -294,20 +250,10 @@ fn raw_devices(refresh: bool) -> Vec<Value> {
         return fake.lock().unwrap_or_else(|p| p.into_inner()).clone();
     }
     static CACHE: Mutex<(String, Vec<Value>)> = Mutex::new((String::new(), Vec::new()));
-    let mut signature = fs::read_to_string("/proc/mounts").unwrap_or_default();
-    let mut ids: Vec<_> = fs::read_dir("/dev/disk/by-uuid")
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.file_name())
-        .collect();
-    ids.sort();
-    for id in ids {
-        signature.push_str(&id.to_string_lossy());
-    }
+    let signature = disks::signature();
     let mut cache = CACHE.lock().unwrap_or_else(|p| p.into_inner());
     if refresh || signature.is_empty() || signature != cache.0 {
-        *cache = (signature, probe());
+        *cache = (signature, disks::probe());
     }
     cache.1.clone()
 }
@@ -326,6 +272,22 @@ fn device(path: &str, refresh: bool) -> Option<Value> {
     devices(refresh)
         .into_iter()
         .find(|d| d["dispositivo"] == path && d["raiz"] != true && d["caminho"] != "/")
+}
+/// The drives as things to open, for the place above them.
+pub fn drives() -> Vec<Value> {
+    let drives = devices(false).into_iter();
+    drives
+        .filter(|d| d["montado"] == true)
+        .filter_map(|d| {
+            let mut item = items::read(string(&d["caminho"])).ok()?;
+            for key in ["nome", "icone"] {
+                item[key] = d[key].clone();
+            }
+            item["iconeUrl"] = json!(format!("image://icone/{}", string(&d["icone"])));
+            item["filhos"] = Value::Null;
+            Some(item)
+        })
+        .collect()
 }
 pub(super) fn confirm(path: &str, eject: bool) -> Value {
     let Some(d) = device(path, false) else {
@@ -355,8 +317,7 @@ fn simulate(list: &mut Vec<Value>, path: &str, method: &str) -> Option<()> {
 pub(super) fn operate(method: &str, path: &str) -> Reply {
     let invalid = || tr("erro.dispositivo").to_owned();
     let d = device(path, true).ok_or_else(invalid)?;
-    let eject = method == "ejetar";
-    if eject && d["removivel"] != true {
+    if method == "ejetar" && d["removivel"] != true {
         return Err(invalid());
     }
     let action = match method {
@@ -375,24 +336,7 @@ pub(super) fn operate(method: &str, path: &str) -> Reply {
         .ok_or_else(invalid)?;
         return Ok(json!(status));
     }
-    if !exists("udisksctl") {
-        return Err(tr("erro.semUdisks").into());
-    }
-    let run = |verb: &str| -> Result<String, String> {
-        let out = Command::new("udisksctl")
-            .args([verb, "-b", path])
-            .output()
-            .map_err(|e| e.to_string())?;
-        if !out.status.success() {
-            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-            return Err(if err.is_empty() { invalid() } else { err });
-        }
-        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
-    };
-    if eject && d["montado"] == true {
-        run("unmount")?;
-    }
-    let result = run(action);
+    let result = disks::act(method, &d);
     raw_devices(true);
     let message = result?;
     Ok(json!(if message.is_empty() { status } else { &message }))
@@ -441,7 +385,7 @@ pub(super) fn complete(text: &str, cwd: &str) -> Vec<Value> {
         };
         path
     } else {
-        text.to_owned()
+        crate::sys::slashes(text)
     };
     let base = if Path::new(cwd).is_absolute() {
         PathBuf::from(cwd)
@@ -479,7 +423,7 @@ pub(super) fn complete(text: &str, cwd: &str) -> Vec<Value> {
         .flatten()
         .filter_map(|e| {
             let n = e.file_name().into_string().ok()?;
-            if n.starts_with('.') && !part.starts_with('.') {
+            if !part.starts_with('.') && crate::browser::concealed(&e, &n) {
                 return None;
             }
             (items::fold(&n).starts_with(&prefix) && e.path().is_dir()).then_some(n)
@@ -498,6 +442,7 @@ pub(super) fn complete(text: &str, cwd: &str) -> Vec<Value> {
             } else {
                 full.to_string_lossy().into_owned()
             };
+            let shown = crate::sys::slashes(&shown);
             json!({"nome":n,"caminho":full,"texto":format!("{shown}/")})
         })
         .collect()
@@ -522,32 +467,5 @@ pub(super) fn prefix(text: &str, cwd: &str) -> String {
         common.into()
     } else {
         text.into()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn lsblk_ignores_non_filesystems_and_protects_root() {
-        let disk = json!({"name":"example","model":"Test disk","type":"disk","rm":true,"children":[
-            {"name":"a1","type":"part","fstype":"swap","mountpoints":["[SWAP]"]},
-            {"name":"a2","type":"part","fstype":"vfat","mountpoints":["/boot/efi"]},
-            {"name":"a3","type":"part","fstype":"btrfs","mountpoints":["/home","/"]},
-            {"name":"a4","type":"part","fstype":"ext4","mountpoints":[null],"size":1024,"label":"Sample"},
-            {"name":"a5","type":"loop","fstype":"ext4","mountpoints":[]}
-        ]});
-        let mut list = Vec::new();
-        visit(&disk, &Value::Null, &mut list);
-        assert_eq!(list.len(), 2);
-        assert_eq!(list[0]["raiz"], true);
-        assert_eq!(list[0]["caminho"], "/");
-        assert_eq!(list[1]["dispositivo"], "/dev/a4");
-        assert_eq!(list[1]["nome"], "Sample");
-        assert_eq!(list[1]["modelo"], "Test disk");
-        assert_eq!(list[1]["removivel"], true);
-        assert_eq!(list[1]["montado"], false);
-        assert_eq!(list[1]["livre"], -1);
     }
 }

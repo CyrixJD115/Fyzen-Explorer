@@ -4,10 +4,8 @@ use super::*;
 use ini::{Ini, ParseOption, Properties};
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
-    os::unix::process::CommandExt,
-    process::{Command, Stdio},
+    process::Command,
     sync::{LazyLock, Mutex},
-    thread,
 };
 use url::Url;
 use walkdir::WalkDir;
@@ -182,8 +180,8 @@ pub(super) fn all() -> Vec<Value> {
 }
 
 fn mimeapps() -> Vec<PathBuf> {
-    let conf = dirs::config_dir().unwrap_or_else(|| home().join(".config"));
-    let desktops = env::var("XDG_CURRENT_DESKTOP")
+    let conf = sys::config_dir();
+    let desktops = std::env::var("XDG_CURRENT_DESKTOP")
         .unwrap_or_default()
         .to_lowercase();
     let mut result = Vec::new();
@@ -292,22 +290,6 @@ pub(super) fn for_path(path: &str) -> Vec<Value> {
     matches
 }
 
-fn detached(cmd: &mut Command) -> Reply {
-    let mut child = cmd
-        .process_group(0)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    thread::Builder::new()
-        .name("fyzen-explorer-launch".into())
-        .spawn(move || {
-            let _ = child.wait();
-        })
-        .map_err(|e| e.to_string())?;
-    Ok(Value::Null)
-}
 pub(super) fn open(path: &str, id: Option<&str>) -> Reply {
     if !Path::new(path).is_absolute() {
         return Err("Not a local path".into());
@@ -334,7 +316,7 @@ pub(super) fn terminal() -> Option<Vec<String>> {
     let words = |line: String| line.split_whitespace().map(str::to_owned).collect();
     [
         crate::settings::desktop_terminal(),
-        env::var("TERMINAL").unwrap_or_default(),
+        std::env::var("TERMINAL").unwrap_or_default(),
     ]
     .into_iter()
     .map(words)

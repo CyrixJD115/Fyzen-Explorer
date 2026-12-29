@@ -1,12 +1,10 @@
-//! Administrator rights. The window never runs as root: polkit starts this same
-//! program as a small helper without a window, and the two talk over a private
-//! socket that ends with the window.
+//! Administrator rights. The window never has them: the system starts this same
+//! program as a small helper without a window, after asking for a password, and
+//! the two talk over a private socket that ends with the window.
 //!
 //! Requests are lines of JSON: `[id, method, args]`, or `[id]` to cancel one.
 //! The helper answers `[id, "part" | "ok" | "err", value]`.
-use crate::{ops, tr};
-use nix::unistd::{Uid, User};
-use rustix::fs::{Access, access};
+use crate::{ops, sys, tr};
 use serde_json::{Value, json};
 use std::{
     cell::RefCell,
@@ -14,12 +12,8 @@ use std::{
     env,
     io::{BufRead, BufReader, Write},
     net::Shutdown,
-    os::{
-        fd::{AsFd, OwnedFd},
-        unix::{fs::MetadataExt, net::UnixStream, process::ExitStatusExt},
-    },
-    path::{Path, PathBuf},
-    process::{Command, ExitCode, Stdio},
+    path::Path,
+    process::ExitCode,
     sync::{
         Arc, Mutex, MutexGuard, OnceLock,
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -28,6 +22,12 @@ use std::{
     thread,
     time::Duration,
 };
+
+#[cfg_attr(target_os = "linux", path = "admin/linux.rs")]
+#[cfg_attr(target_os = "macos", path = "admin/macos.rs")]
+#[cfg_attr(windows, path = "admin/windows.rs")]
+mod launch;
+use launch::Stream;
 
 pub const FLAG: &str = "--admin-helper";
 /// Operations of the helper are numbered from here, so an id tells whose it is.
@@ -59,24 +59,30 @@ const PLACES: &[&str] = &[
     "XDG_DATA_HOME",
     "XDG_CONFIG_HOME",
     "XDG_CACHE_HOME",
+    "FYZEN_PROFILE",
     "FYZEN_TRASH",
 ];
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
-fn send(stream: &Mutex<UnixStream>, message: &Value) -> bool {
+fn send(stream: &Mutex<Stream>, message: &Value) -> bool {
     let mut line = message.to_string();
     line.push('\n');
     lock(stream).write_all(line.as_bytes()).is_ok()
 }
 
-// The person at the window. In the helper this is who asked polkit.
-static ASKED_BY: OnceLock<(u32, u32)> = OnceLock::new();
+// The person at the window. In the helper this is who asked for the rights.
+#[cfg(unix)]
+type Who = (u32, u32);
+#[cfg(windows)]
+type Who = String;
+static ASKED_BY: OnceLock<Who> = OnceLock::new();
 
 pub fn elevated() -> bool {
     ASKED_BY.get().is_some()
 }
+#[cfg(unix)]
 pub fn user() -> (u32, u32) {
     ASKED_BY.get().copied().unwrap_or_else(|| {
         use rustix::process::{getgid, getuid};
@@ -85,7 +91,21 @@ pub fn user() -> (u32, u32) {
 }
 /// Something root creates belongs to the owner of the folder it is in, so an
 /// administrator does not leave files behind that their owner cannot delete.
+#[cfg(windows)]
+pub fn adopt(_path: &Path) {
+    // The rights of a new file already come from its folder.
+}
+/// The number of the account, as Windows writes it.
+#[cfg(windows)]
+pub fn sid() -> &'static str {
+    static OWN: OnceLock<String> = OnceLock::new();
+    ASKED_BY
+        .get()
+        .unwrap_or_else(|| OWN.get_or_init(|| sys::windows::own_sid().unwrap_or_default()))
+}
+#[cfg(unix)]
 pub fn adopt(path: &Path) {
+    use std::os::unix::fs::MetadataExt;
     if elevated()
         && let Some(parent) = path.parent().and_then(|p| p.metadata().ok())
     {
@@ -101,7 +121,7 @@ enum Answer {
     End(Reply),
 }
 struct Link {
-    stream: Mutex<UnixStream>,
+    stream: Mutex<Stream>,
     // None once the helper is gone, so that nobody waits for it any more.
     waiting: Mutex<Option<HashMap<u64, Sender<Answer>>>>,
     next: AtomicU64,
@@ -165,61 +185,69 @@ impl Link {
     }
 }
 
-/// The program to start as root. After an update, the file of the running
-/// program is gone and its successor has the same name.
-fn program() -> Option<PathBuf> {
-    let exe = env::current_exe().ok()?;
-    let name = exe.to_str()?;
-    let path = PathBuf::from(name.strip_suffix(" (deleted)").unwrap_or(name));
-    path.is_file().then_some(path)
+/// What the window and the thread that waits for the helper share, until the
+/// helper is there or nobody wants it any more.
+#[derive(Default)]
+struct Pending {
+    given_up: AtomicBool,
+    stream: Mutex<Option<Stream>>,
+}
+impl Pending {
+    fn give_up(&self) {
+        self.given_up.store(true, Ordering::Release);
+        if let Some(stream) = &*lock(&self.stream) {
+            let _ = stream.shutdown(Shutdown::Both);
+        }
+    }
+    fn given_up(&self) -> bool {
+        self.given_up.load(Ordering::Acquire)
+    }
 }
 
 // Runs for as long as the helper does. pkexec asks the kernel to end it along
 // with the thread that started it, so a pool thread must not be that one.
-fn session(ours: UnixStream, theirs: UnixStream, ready: Sender<Result<(), String>>) {
+fn session(pending: Arc<Pending>, ready: Sender<Result<(), String>>) {
     let fail = |key: &str| {
         let _ = ready.send(Err(tr(key).into()));
     };
-    let Some(program) = program() else {
+    let program = sys::program().ok().filter(|p| p.is_file());
+    let Some(program) = program else {
         return fail("admin.falhou");
     };
-    let Ok(stream) = ours.try_clone().map(Mutex::new) else {
+    let (ours, mut child) = match launch::start(&program, &|| pending.given_up()) {
+        Ok(started) => started,
+        Err(key) => return fail(key),
+    };
+    let (Ok(stream), Ok(hangup)) = (ours.try_clone(), ours.try_clone()) else {
         return fail("admin.falhou");
     };
-    let places: serde_json::Map<_, _> = PLACES
+    let stream = Mutex::new(stream);
+    *lock(&pending.stream) = Some(hangup);
+    if pending.given_up() {
+        pending.give_up()
+    }
+    let mut places: serde_json::Map<_, _> = PLACES
         .iter()
         .filter_map(|key| Some((key.to_string(), json!(env::var(key).ok()?))))
         .collect();
-    send(
-        &stream,
-        &json!({"version":env!("CARGO_PKG_VERSION"),"env":places}),
-    );
-    // A pipe could be opened by any other program of this user through /proc.
-    // A socket cannot.
-    let child = Command::new("pkexec")
-        .arg("--disable-internal-agent")
-        .arg(program)
-        .arg(FLAG)
-        .stdin(OwnedFd::from(theirs))
-        .stdout(Stdio::null())
-        .spawn();
-    let Ok(mut child) = child else {
-        return fail("admin.semPolkit");
-    };
+    places.insert("HOME".into(), json!(sys::home()));
+    #[allow(unused_mut)]
+    let mut hello = json!({"version":env!("CARGO_PKG_VERSION"),"env":places});
+    #[cfg(windows)]
+    {
+        hello["sid"] = json!(sid());
+    }
+    send(&stream, &hello);
     let mut lines = BufReader::new(ours).lines();
     match lines.next() {
         Some(Ok(hello)) if hello == "\"ready\"" => {}
-        other => {
-            let _ = child.kill();
-            let status = child.wait();
-            return fail(match (other, status.ok().and_then(|s| s.code())) {
-                (Some(Ok(_)), _) => "admin.atualizado",
-                (_, Some(126)) => "admin.recusado",
-                (_, Some(127)) => "admin.semAgente",
-                _ => "admin.falhou",
-            });
+        Some(Ok(_)) => {
+            child.end();
+            return fail("admin.atualizado");
         }
+        _ => return fail(child.refused()),
     }
+    *lock(&pending.stream) = None;
     let link = Arc::new(Link {
         stream,
         waiting: Mutex::new(Some(HashMap::new())),
@@ -233,14 +261,8 @@ fn session(ours: UnixStream, theirs: UnixStream, ready: Sender<Result<(), String
     MODE.store(false, Ordering::Release);
     *lock(&LINK) = None;
     *lock(&link.waiting) = None;
-    if let Ok(status) = child.wait()
-        && !status.success()
-    {
-        eprintln!(
-            "fyzen-explorer: administrator helper ended ({:?}, signal {:?})",
-            status.code(),
-            status.signal()
-        );
+    if let Some(problem) = child.problem() {
+        eprintln!("fyzen-explorer: administrator helper ended ({problem})");
     }
 }
 
@@ -248,16 +270,15 @@ fn start() -> Reply {
     if link().is_some() {
         return Ok(json!(true));
     }
-    let failed = |_| tr("admin.falhou").to_owned();
-    let (ours, theirs) = UnixStream::pair().map_err(failed)?;
-    let hangup = ours.try_clone().map_err(failed)?;
+    let pending = Arc::new(Pending::default());
     let (tx, rx) = mpsc::channel();
-    thread::spawn(move || session(ours, theirs, tx));
+    let waiting = pending.clone();
+    thread::spawn(move || session(waiting, tx));
     loop {
         match rx.recv_timeout(Duration::from_millis(80)) {
             Ok(reply) => return reply.map(|()| json!(true)),
             Err(RecvTimeoutError::Timeout) if crate::cancelled() => {
-                let _ = hangup.shutdown(Shutdown::Both);
+                pending.give_up();
                 return Err("Cancelled".into());
             }
             Err(RecvTimeoutError::Timeout) => {}
@@ -380,10 +401,11 @@ pub fn route(method: &str, args: &Value) -> Option<Reply> {
     if !READS.contains(&method) {
         return ops::known(method).then(|| link.request(method, args));
     }
-    if CONTENTS.contains(&method)
-        && access(args[0].as_str().unwrap_or_default(), Access::READ_OK).is_ok()
-    {
-        return None;
+    if CONTENTS.contains(&method) {
+        let path = Path::new(args[0].as_str().unwrap_or_default());
+        if sys::readable(path, path.is_dir()) {
+            return None;
+        }
     }
     let reply = link.request(method, args);
     // Some mounts, FUSE among them, only let in the user who made them.
@@ -399,7 +421,7 @@ pub fn route(method: &str, args: &Value) -> Option<Reply> {
 struct Request {
     id: u64,
     stop: Arc<AtomicBool>,
-    out: Arc<Mutex<UnixStream>>,
+    out: Arc<Mutex<Stream>>,
 }
 thread_local! {
     static REQUEST: RefCell<Option<Request>> = const { RefCell::new(None) };
@@ -415,7 +437,7 @@ pub fn partial(value: &Value) -> bool {
             .is_some_and(|r| send(&r.out, &json!([r.id, "part", value])))
     })
 }
-fn serve(id: u64, method: &str, args: &Value, out: &Mutex<UnixStream>) {
+fn serve(id: u64, method: &str, args: &Value, out: &Mutex<Stream>) {
     let reply = std::panic::catch_unwind(|| crate::local(method, args))
         .unwrap_or_else(|_| Err(format!("Unexpected error in {method}")));
     send(
@@ -427,23 +449,15 @@ fn serve(id: u64, method: &str, args: &Value, out: &Mutex<UnixStream>) {
     );
 }
 
-/// Entry point of the process that polkit starts.
-pub fn helper() -> ExitCode {
-    let asked_by = env::var("PKEXEC_UID")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .and_then(|uid| User::from_uid(Uid::from_raw(uid)).ok().flatten());
-    let (Some(user), true) = (asked_by, Uid::effective().is_root()) else {
-        eprintln!("fyzen-explorer: {FLAG} is started by Fyzen Explorer through pkexec");
-        return ExitCode::from(2);
-    };
-    let _ = ASKED_BY.set((user.uid.as_raw(), user.gid.as_raw()));
-    let Ok(stream) = std::io::stdin()
-        .as_fd()
-        .try_clone_to_owned()
-        .map(UnixStream::from)
-    else {
-        return ExitCode::FAILURE;
+/// Entry point of the process that the system starts for an administrator.
+pub fn helper(args: &[String]) -> ExitCode {
+    #[allow(unused_variables)]
+    let (stream, who) = match launch::accept(args) {
+        Ok(asked) => asked,
+        Err(why) => {
+            eprintln!("fyzen-explorer: {FLAG} is started by Fyzen Explorer itself: {why}");
+            return ExitCode::from(2);
+        }
     };
     let Ok(out) = stream.try_clone().map(|s| Arc::new(Mutex::new(s))) else {
         return ExitCode::FAILURE;
@@ -459,6 +473,9 @@ pub fn helper() -> ExitCode {
         send(&out, &json!("version"));
         return ExitCode::FAILURE;
     }
+    #[cfg(windows)]
+    let who = hello["sid"].as_str().unwrap_or_default().to_owned();
+    let _ = ASKED_BY.set(who);
     for key in PLACES {
         // SAFETY: no other thread exists yet.
         unsafe {
