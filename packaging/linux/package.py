@@ -97,6 +97,7 @@ def bundle(args, out):
             target.chmod(0o755)
             if not own.exists():
                 rpath(target, "$ORIGIN")
+                run("patchelf", "--set-soname", name, target)
             todo.append(target)
     for name in ("bsdtar", ):
         shutil.copy(args.tar / name, out)
@@ -113,6 +114,9 @@ def private(name, file):
         path = pathlib.Path(folder) / name
         if path.exists():
             return path
+    # Debian calls it differently from everyone else, Qt's builders included.
+    if name == "libbz2.so.1":
+        name = "libbz2.so.1.0"
     return system_library(name)
 
 

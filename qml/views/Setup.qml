@@ -27,6 +27,9 @@ Window {
     property bool folderMenu: true
     property bool settingsToo: false
     property int job: 0
+    // Asked to stop, and to close as well once that is done.
+    property bool stopping: false
+    property bool closing: false
     // What has been done, and as much of it as has been shown.
     property var real: ({ feitos: 0, total: info.arquivos, bytes: 0, todos: info.bytes, nome: "" })
     readonly property real target: real.todos > 0 ? real.bytes / real.todos : 0
@@ -71,6 +74,10 @@ Window {
         phase = "work"
         const finish = (result, error) => {
             job = 0
+            const stopped = stopping
+            stopping = false
+            if (closing) { Qt.quit(); return }
+            if (error && stopped) { shown = 0; phase = "ask"; return }
             if (error) { problem = error; phase = "failed"; return }
             if (result) folder = result
             phase = "done"
@@ -79,7 +86,8 @@ Window {
                        : arquivos.start("setup.install", [{ pasta: folder, area: shortcut, menu: folderMenu }], finish)
     }
     function leave() {
-        if (phase === "work") { if (!removing) Native.cancel(job); return }
+        // Half of a removal helps nobody, so that one runs to its end.
+        if (phase === "work") { if (!removing) { stopping = true; Native.cancel(job) } return }
         frame.dismiss()
     }
     function openIt() {
@@ -87,7 +95,7 @@ Window {
         frame.dismiss()
     }
     function justOpen() { Native.call("setup.justOpen", []); frame.dismiss() }
-    onClosing: (e) => { if (phase === "work") { e.accepted = false; leave() } }
+    onClosing: (e) => { if (phase === "work") { e.accepted = false; closing = true; leave() } }
 
     FolderDialog {
         id: chooser

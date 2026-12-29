@@ -453,8 +453,8 @@ int launch(rust::Str input) {
 #ifdef Q_OS_MACOS
   OpenedFiles opened;
   opened.age.start();
-  for (const auto &path : options["paths"].toArray())
-    opened.given << QFileInfo(path.toString()).canonicalFilePath();
+  for (const auto &path : options["paths"].toStringList())
+    opened.given << QFileInfo(path).canonicalFilePath();
   app.installEventFilter(&opened);
 #endif
   options["hyprland"] = hyprlandWindow();
