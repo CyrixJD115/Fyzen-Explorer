@@ -15,6 +15,8 @@ mod ffi {
     }
     extern "Rust" {
         fn dispatch(method: &str, args: &str) -> String;
+        /// The picture inside an AppImage, or nothing.
+        fn app_icon(path: &str) -> Vec<u8>;
     }
 }
 
@@ -46,6 +48,10 @@ pub fn image_size(path: &str) -> (i32, i32) {
     }
 }
 
+fn app_icon(path: &str) -> Vec<u8> {
+    let read = || crate::appimage::icon(path.as_ref());
+    std::panic::catch_unwind(read).ok().flatten().unwrap_or_default()
+}
 fn dispatch(method: &str, args: &str) -> String {
     let result = std::panic::catch_unwind(|| {
         let args = serde_json::from_str(args).map_err(|e| e.to_string())?;

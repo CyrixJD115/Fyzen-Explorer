@@ -95,6 +95,15 @@ Modal {
                 Par { r: "FILE_ID"; v: mpr.p ? mpr.p.codigo : "" }
             }
             Bloco2 {
+                id: aplicativo
+                readonly property var app: mpr.p && mpr.p.app ? mpr.p.app : null
+                visible: !!app
+                titulo: Ds.t("prop.app")
+                Par { visible: !!v; r: Ds.t("prop.nome"); v: aplicativo.app ? aplicativo.app.nome : "" }
+                Par { visible: !!v; r: Ds.t("prop.versao"); v: aplicativo.app ? aplicativo.app.versao : "" }
+                Par { visible: !!v; r: Ds.t("prop.descricao"); v: aplicativo.app ? aplicativo.app.descricao : "" }
+            }
+            Bloco2 {
                 titulo: Ds.t("meta.titulo")
                 Metadados {
                     width: parent.width

@@ -662,7 +662,8 @@ Item {
                     readonly property real meio: t.h + v.fundo * 0.42 * (v.olho - t.h) / (t.dist + v.fundo * 0.42)
                     property real sobe: Tema.full && (t.apontado || t.sel) ? 7 * v.um : 0
                     Behavior on sobe { enabled: Tema.full; NumberAnimation { duration: Tema.rapido; easing.type: Easing.OutQuad } }
-                    width: (mini.ok ? 74 : 38) * v.um; height: (mini.ok ? 50 : 38) * v.um
+                    readonly property int lado: marca.application ? 50 : 38
+                    width: (mini.ok ? 74 : lado) * v.um; height: (mini.ok ? 50 : lado) * v.um
                     x: -width / 2 - t.xw * v.fundo * 0.42 / t.dist
                     y: -meio - height - (mini.ok ? 2 : 6) * v.um - sobe
                     Image {
@@ -677,6 +678,7 @@ Item {
                         opacity: t.it.oculto ? 0.5 : 1
                     }
                     Icone {
+                        id: marca
                         anchors.fill: parent
                         visible: !mini.ok
                         fonte: t.it.iconeUrl || ""; path: t.caminho; folder: t.ehPasta

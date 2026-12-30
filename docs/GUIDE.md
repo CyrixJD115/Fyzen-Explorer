@@ -100,6 +100,27 @@ to keep changes. **Settings → Edit menus** also lets you reset a menu.
 Availability, permissions and confirmation prompts still apply to renamed
 actions. Individual service commands come from the desktop.
 
+### AppImages
+
+An AppImage shows the icon of its own application in every view, and its
+properties show the application's name, version and description. Fyzen reads them
+out of the file without running it, on every system and with nothing installed.
+A few rare or very old AppImages are packed in another way. Those are left to
+`libappimage` if it is installed.
+
+On Linux there is more:
+
+- **Open** starts it. One that may not run yet is asked about first, and **Allow and
+  run** does both. Other programs for AppImages are under **Open with**.
+- **Add to the launcher** in the context menu gives it an entry with its name and
+  icon. The file stays where it is. **Remove from the launcher** takes the entry
+  away again and leaves the file alone. An entry that another tool made is never
+  changed.
+- Adding a new version replaces the entry of an old one whose file is gone.
+
+The entries are ordinary desktop files in `~/.local/share/applications` with the key
+`X-Fyzen-AppImage`, which holds the path. Other tools can find them by it.
+
 ### Files of root and of other owners
 
 A backup, a container or a command run with `sudo` can leave files that you may

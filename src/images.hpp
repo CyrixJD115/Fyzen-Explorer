@@ -223,6 +223,20 @@ class Thumbnails : public QQuickImageProvider {
     }
     return {};
   }
+  // The icon an application brings along. Never made larger than it is.
+  static QImage application(const QFileInfo &info, int side) {
+    const auto path = info.filePath().toUtf8();
+    const auto bytes = app_icon({path.constData(), size_t(path.size())});
+    QBuffer buffer;
+    buffer.setData(reinterpret_cast<const char *>(bytes.data()), qsizetype(bytes.size()));
+    buffer.open(QIODevice::ReadOnly);
+    QImageReader reader(&buffer);
+    const auto full = reader.size();
+    const bool drawing = reader.format().startsWith("svg");
+    if (full.isValid() && (drawing || full.width() > side || full.height() > side))
+      reader.setScaledSize(full.scaled(side, side, Qt::KeepAspectRatio));
+    return bytes.empty() ? QImage() : reader.read();
+  }
   static void tint(QImage &img, QColor base, QColor accent) {
     img = img.convertToFormat(QImage::Format_ARGB32);
     for (int y = 0; y < img.height(); ++y) {
@@ -251,8 +265,9 @@ public:
   QImage requestImage(const QString &id, QSize *size,
                       const QSize &req) override {
     const auto path = QUrl::fromPercentEncoding(id.section('?', 0, 0).toUtf8());
-    const bool mono =
-        QUrlQuery(id.section('?', 1)).queryItemValue("tom") == "mono";
+    const QUrlQuery query(id.section('?', 1));
+    const bool mono = query.queryItemValue("tom") == "mono";
+    const bool app = query.hasQueryItem("app");
     QColor base, accent;
     {
       QMutexLocker lock(&mutex);
@@ -268,6 +283,8 @@ public:
                  QByteArray::number(info.lastModified().toMSecsSinceEpoch()) +
                  ':' + QByteArray::number(info.size()) + ':' +
                  QByteArray::number(side);
+      if (app)
+        key += ":app";
       if (mono)
         key += (base.name() + accent.name()).toUtf8();
       const QString name = QString::fromLatin1(
@@ -277,7 +294,7 @@ public:
           "/thumbnails");
       const auto file = cache.filePath(name + ".png");
       if (!img.load(file)) {
-        img = generate(info, side);
+        img = app ? application(info, side) : generate(info, side);
         if (!img.isNull()) {
           if (mono)
             tint(img, base, accent);
@@ -289,7 +306,7 @@ public:
       }
     }
     if (img.isNull()) {
-      if (failed)
+      if (failed && !app)
         failed(path);
       img = QImage(1, 1, QImage::Format_ARGB32);
       img.fill(Qt::transparent);

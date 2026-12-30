@@ -438,7 +438,7 @@ Item {
                 }
                 Icone {
                     anchors.centerIn: parent; anchors.verticalCenterOffset: 5
-                    width: Math.round(46 * v.zoom); height: width
+                    width: Math.round((application ? 60 : 46) * v.zoom); height: width
                     visible: dp.arq && !miniA.ok
                     fonte: dp.arq ? (dp.m.iconeUrl || "") : ""
                     path: dp.arq ? dp.caminho : ""
@@ -665,7 +665,7 @@ Item {
                 }
                 Icone {
                     anchors.centerIn: parent
-                    width: 64; height: 64
+                    width: application ? 96 : 64; height: width
                     visible: !miniL.ok
                     fonte: dl.it.iconeUrl || ""
                     path: dl.it.caminho || ""

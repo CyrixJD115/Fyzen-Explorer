@@ -194,7 +194,7 @@ Item {
                 }
                 Icone {
                     anchors.centerIn: parent
-                    width: Math.round(36 * v.zm); height: width
+                    width: Math.round((application ? 56 : 36) * v.zm); height: width
                     visible: !mini.ok
                     fonte: d.iconeUrl
                     path: d.caminho

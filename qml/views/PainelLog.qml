@@ -210,7 +210,7 @@ Item {
             }
             Icone {
                 anchors.centerIn: parent
-                width: 56; height: 56
+                width: application ? 96 : 56; height: width
                 visible: !mini.ok && !!g.dados
                 fonte: g.dados ? (g.dados.iconeUrl || "") : ""
                 path: g.dados ? (g.dados.caminho || "") : ""

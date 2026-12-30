@@ -2,6 +2,7 @@
 //! Fyzen Explorer. Rust owns file operations, scans and desktop integration.
 //! Qt hosts the embedded CyberKDE views and dispatches their commands here.
 mod admin;
+mod appimage;
 mod browser;
 mod desktop;
 mod items;
@@ -303,6 +304,12 @@ fn main() -> ExitCode {
         && flag == admin::FLAG
     {
         return admin::helper(rest);
+    }
+    #[cfg(target_os = "linux")]
+    if let Ok([flag, rest @ ..]) = args.as_deref()
+        && flag == appimage::FLAG
+    {
+        return appimage::helper(rest);
     }
     let result = args
         .map_err(|_| "Non-UTF-8 arguments cannot be represented in QML".to_string())

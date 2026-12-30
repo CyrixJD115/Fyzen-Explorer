@@ -1,5 +1,7 @@
 //! What the desktop knows: programs, places, drives and contents. QML passes local paths, not shell command strings.
 //! The Qt worker pool handles properties, device discovery and device actions.
+#[cfg(target_os = "linux")]
+mod appimage;
 #[cfg_attr(target_os = "macos", path = "desktop/apps_mac.rs")]
 #[cfg_attr(windows, path = "desktop/apps_windows.rs")]
 mod apps;
@@ -150,6 +152,16 @@ pub fn call(method: &str, args: &Value) -> Option<Reply> {
         "modelos" => Ok(Value::Array(templates())),
         "terminal" => Ok(json!(apps::terminal().unwrap_or_default().join(" "))),
         "abrirTerminal" => apps::open_terminal(a).map_err(|_| t("erro.terminal")),
+        #[cfg(target_os = "linux")]
+        "abrir" if let Some(reply) = appimage::open(a) => reply,
+        #[cfg(target_os = "linux")]
+        "permitirAbrir" => appimage::allow(a),
+        #[cfg(target_os = "linux")]
+        "noLancador" => Ok(json!(appimage::state(a))),
+        #[cfg(target_os = "linux")]
+        "adicionarLancador" => appimage::add(a),
+        #[cfg(target_os = "linux")]
+        "removerLancador" => appimage::remove(a),
         "abrir" => apps::open(a, None).map_err(|_| t("erro.abrir")),
         "abrirCom" => apps::open(a, Some(b)).map_err(|_| t("erro.abrir")),
         "appsPara" => Ok(Value::Array(apps::for_path(a))),

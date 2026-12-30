@@ -52,6 +52,8 @@ Window {
     property alias settingsDialog: preferences
     property alias browserSettings: browserPrefs
     property alias iconPicker: iconChooser
+    property alias propertiesDialog: props
+    property alias allowDialog: permitir
     property alias accessDialog: acesso
     property alias ownershipDialog: posse
     property alias commandPalette: commands
@@ -160,6 +162,7 @@ Window {
     Connections {
         target: arquivos
         function onNotificar(nivel, texto) { avisos.mostrar(nivel, texto, "", false) }
+        function onPedirExecutar(caminho, nome) { permitir.pedir(caminho, nome) }
         function onPedirPropriedades(caminho) { props.mostrar(caminho) }
         function onConfirmacaoNecessaria(acao, mapa) { disco.pedir(acao, mapa) }
         function onAcessoNegado(pedido) { acesso.pedir(pedido) }
@@ -477,6 +480,11 @@ Window {
                 sub.push({ texto: Ds.t("apps.outro"), acao: () => escolherApp(s, it.mime, false) },
                          { texto: Ds.t("apps.padraoMenu"), acao: () => escolherApp([it.caminho], it.mime, true) })
                 m.push({ key: "openWith", texto: Ds.t("menu.abrirCom"), sub: sub })
+                if (!varios && arquivos.ehAplicativo(it)) {
+                    const lugar = arquivos.noLancador(it.caminho)
+                    m.push({ key: "launcher", texto: Ds.t(lugar === "fyzen" ? "menu.foraLancador" : lugar ? "menu.jaLancador" : "menu.lancador"),
+                             desabilitado: lugar === "outro", acao: () => arquivos.lancador(it.caminho, !lugar) })
+                }
                 m.push({ key: "preview", texto: Ds.t(compactado ? "archive.contents" : "menu.previa"), atalho: at("previa"), acao: () => previewItem(it) })
             } else m.push({ key: "newTab", texto: Ds.t("menu.novaAba"), atalho: "Middle", acao: () => arquivos.novaAba(it.caminho) },
                           { key: "newWindow", texto: Ds.t("menu.novaJanela"), acao: () => arquivos.novaJanela(it.caminho) })
@@ -921,6 +929,24 @@ Window {
             acoes: [
                 Botao { text: "Keep open"; onClicado: endShell.cancelado() },
                 Botao { text: "End session and close"; cor: Tema.alerta; tipo: "primario"; onClicado: { janela.allowShellClose = true; endShell.fechar(); janela.close() } }
+            ]
+        }
+        Modal {
+            id: permitir
+            property string caminho: ""
+            property string nome: ""
+            function pedir(c, n) { caminho = c; nome = n; abrir() }
+            tituloNatural: true
+            titulo: Ds.t("app.permitirTitulo", { n: nome })
+            codigo: "APPIMAGE"
+            focoInicial: "cancelar"
+            onCancelado: fechar()
+            onAbertoChanged: if (!aberto) janela.focarArea()
+            Leitura { width: parent.width; text: Ds.t("app.permitirTexto") }
+            Text { textFormat: Text.PlainText; width: parent.width; text: "> " + Ds.comoVisto(permitir.caminho); elide: Text.ElideMiddle; font.family: Tema.fTexto; font.pixelSize: 12; color: Tema.texto2 }
+            acoes: [
+                Botao { text: Ds.t("conf.cancelar"); tipo: "sutil"; onClicado: permitir.fechar() },
+                Botao { text: Ds.t("app.permitir"); icone: "▸"; tipo: "primario"; onClicado: { permitir.fechar(); arquivos.permitirAbrir(permitir.caminho) } }
             ]
         }
         ModalPrevia { id: previa; onVizinho: (d) => janela.vizinhoPrevia(d); onAbertoChanged: if (!aberto) janela.focarArea() }

@@ -196,6 +196,12 @@ pub(super) fn properties(path: &str) -> Reply {
         "totalTexto":total,"livreTexto":free,"uso":used,
         "discoTotal":total,"discoLivre":free,"discoUso":used,"montagem":mountpoint(path)
     });
+    if crate::appimage::is_mime(string(&item["mime"]))
+        && let Some(entry) = crate::appimage::entry(Path::new(path))
+    {
+        let get = |key| crate::appimage::value(&entry, key).unwrap_or_default();
+        result["app"] = json!({"nome":get("Name"),"versao":get("X-AppImage-Version"),"descricao":get("Comment")});
+    }
     for key in [
         "grupo",
         "nome",

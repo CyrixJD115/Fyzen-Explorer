@@ -370,6 +370,12 @@ pub fn read(path: &str) -> Result<Value, String> {
     } else {
         String::new()
     };
+    // An application shows its own icon, and this one until that was read.
+    let drawn = if !dir && meta.is_file() && crate::appimage::is_mime(&mime) {
+        format!("image://miniatura/{}?app=1&m={}&i={}&g={}", quoted(path), changed, quoted(&icon), quoted(&generic))
+    } else {
+        format!("image://icone/{}?g={}", quoted(&icon), quoted(&generic))
+    };
     let mut item = json!({
         "nome": name,
         "caminho": path,
@@ -386,7 +392,7 @@ pub fn read(path: &str) -> Result<Value, String> {
         "tipo": if description.is_empty() {&mime} else {&description},
         "grupo": group(&mime, dir, executable),
         "icone": icon,
-        "iconeUrl": format!("image://icone/{}?g={}", quoted(&icon), quoted(&generic)),
+        "iconeUrl": drawn,
         "miniatura": thumbnail,
         "filhos": -1,
         "filhosLimite": false,

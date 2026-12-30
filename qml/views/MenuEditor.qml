@@ -15,7 +15,7 @@ Modal {
     property var observed: ({ file: [], folder: [], background: [] })
     readonly property var kinds: ["file", "folder", "background"]
     readonly property var templates: ({
-        file: ["open", "openWith", "preview", "terminal", "builtinTerminal", "cut", "copy", "paste", "duplicate",
+        file: ["open", "openWith", "launcher", "preview", "terminal", "builtinTerminal", "cut", "copy", "paste", "duplicate",
                "copyPath", "copyTo", "moveTo", "copyAcross", "moveAcross", "rename", "link", "trash",
                "delete", "compress", "extractHere", "extractNamed", "extractTo", "email", "services", "undo", "fileIcon", "admin", "properties"],
         folder: ["open", "newTab", "newWindow", "terminal", "builtinTerminal", "cut", "copy", "paste", "duplicate",
@@ -25,7 +25,7 @@ Modal {
                      "split", "refresh", "terminal", "builtinTerminal", "newWindow", "admin", "properties"]
     })
     readonly property var names: ({
-        open: "menu.abrir", openWith: "menu.abrirCom", preview: "menu.previa", newTab: "menu.novaAba",
+        open: "menu.abrir", openWith: "menu.abrirCom", launcher: "menu.lancador", preview: "menu.previa", newTab: "menu.novaAba",
         newWindow: "menu.novaJanela", terminal: "menu.terminal", builtinTerminal: "menu.terminalFyzen", cut: "menu.recortar", copy: "menu.copiar",
         paste: "menu.colar", duplicate: "menu.duplicar", copyPath: "menu.copiarCaminho", copyTo: "menu.copiarPara",
         moveTo: "menu.moverPara", copyAcross: "menu.copiarLado", moveAcross: "menu.moverLado",

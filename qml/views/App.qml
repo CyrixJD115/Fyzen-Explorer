@@ -6,6 +6,7 @@ import "../components"
 Item {
     id: app
     signal notificar(string nivel, string texto)
+    signal pedirExecutar(string caminho, string nome)
     signal propriedadesProntas(string caminho, var mapa)
     signal propriedadesVariasProntas(var mapa)
     signal operacaoTerminou(int id, string estado, string texto, var criados)
@@ -319,7 +320,18 @@ Item {
     }
     function completarCaminho(text) { return Native.call("completarCaminho", [text, folder(aba)]) }
     function prefixoComum(text) { return Native.call("prefixoComum", [text, folder(aba)]) }
-    function abrir(path) { Native.call("abrir", [path]) }
+    // An application that may not run yet is asked about first.
+    function abrir(path) {
+        const answer = Native.call("abrir", [path])
+        if (answer && answer.pedir === "executar") pedirExecutar(path, answer.nome)
+    }
+    function permitirAbrir(path) { Native.call("permitirAbrir", [path]) }
+    function ehAplicativo(it) { return !Ds.windows && !Ds.mac && /appimage$/.test(it.mime || "") }
+    function noLancador(path) { return Native.call("noLancador", [path]) || "" }
+    function lancador(path, entra) {
+        const message = Native.call(entra ? "adicionarLancador" : "removerLancador", [path])
+        if (message) notificar("ok", message)
+    }
     function abrirCom(path, id) { Native.call("abrirCom", [path, id]) }
     function abrirTerminal(path) { Native.call("abrirTerminal", [path || folder(aba)]) }
     function appsPara(path) { return Native.call("appsPara", [path]) }
