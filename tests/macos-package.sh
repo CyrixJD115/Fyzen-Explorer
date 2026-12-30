@@ -23,7 +23,7 @@ shot() { # file, program, arguments
     # macOS has no timeout of its own.
     "$@" --capture "$file" >"$out/log.txt" 2>&1 & local id=$!
     for _ in $(seq 90); do kill -0 $id 2>/dev/null || break; sleep 1; done
-    kill $id 2>/dev/null && { cat "$out/log.txt"; fail "$(basename "$file") takes too long"; }
+    if kill $id 2>/dev/null; then cat "$out/log.txt"; fail "$(basename "$file") takes too long"; fi
 }
 screen() { screencapture -x "$out/$1" 2>/dev/null && ok "$1 taken" || echo "     no picture of the screen"; }
 sw_vers; uname -m
