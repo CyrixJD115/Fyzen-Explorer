@@ -40,6 +40,9 @@ codesign --verify --deep --strict "$at/$app"; ok "the signature fits"
 [[ $("$at/$exe" --version) == "Fyzen Explorer $version" ]]; ok "it runs from the image, version $version"
 picture setup.png "$at/$exe" --setup install --wait 8000
 printf 'janela.begin()\n' >"$out/begin.js"
+shot "$out/none.png" "$at/$exe" --setup install --script "$(dirname "$0")/setup-cancel.js" --wait 80000
+grep -q CANCEL_OK "$out/log.txt" && [[ ! -e "/Applications/$app" ]] || { cat "$out/log.txt"; fail "Cancel does not work"; }
+ok "setup can be cancelled while it writes"
 picture setup-writing.png "$at/$exe" --setup install --script "$out/begin.js" --wait 2600
 picture setup-done.png "$at/$exe" --setup install --script "$out/begin.js" --wait 9000
 [[ -x "/Applications/$exe" ]]; ok "setup's window installs into Applications"

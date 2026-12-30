@@ -172,9 +172,9 @@ public:
           this,
           [this, id, result, flag] {
             jobs.remove(id);
-            if (!*flag)
-              emit finished(id, result.at(0).toVariant(),
-                            result.at(1).toString());
+            const auto value = result.at(0).toVariant();
+            const auto problem = result.at(1).toString();
+            *flag ? emit stopped(id, value, problem) : emit finished(id, value, problem);
           },
           Qt::QueuedConnection);
     });
@@ -312,6 +312,8 @@ signals:
   void changed(QString path);
   void failedThumbnail(QString path);
   void finished(int token, QVariant result, QString error);
+  // One that was cancelled has come to its end. Most callers do not care.
+  void stopped(int id, const QVariant &result, const QString &error);
   void partial(int token, QVariant result);
 };
 #include "qt.cpp.moc"

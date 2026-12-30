@@ -64,6 +64,12 @@ Window {
     }
     Connections {
         target: Native
+        // It may have been too late to stop, and then there is a result.
+        function onStopped(token, result, error) {
+            if (token !== janela.job) return
+            delete arquivos.callbacks[token]
+            janela.finish(result, error)
+        }
         function onPartial(token, value) { if (token === janela.job && value) janela.real = value }
     }
     function begin() {
@@ -72,19 +78,19 @@ Window {
         shown = 0
         real = { feitos: 0, total: info.arquivos, bytes: 0, todos: info.bytes, nome: "" }
         phase = "work"
-        const finish = (result, error) => {
-            job = 0
-            const stopped = stopping
-            stopping = false
-            // Not at work any more, or closing would be refused once again.
-            if (closing) { phase = "ask"; Qt.quit(); return }
-            if (error && stopped) { shown = 0; phase = "ask"; return }
-            if (error) { problem = error; phase = "failed"; return }
-            if (result) folder = result
-            phase = "done"
-        }
         job = removing ? arquivos.start("setup.remove", [settingsToo], finish)
                        : arquivos.start("setup.install", [{ pasta: folder, area: shortcut, menu: folderMenu }], finish)
+    }
+    function finish(result, error) {
+        job = 0
+        const stopped = stopping
+        stopping = false
+        // Not at work any more, or closing would be refused once again.
+        if (closing) { phase = "ask"; Qt.quit(); return }
+        if (stopped && !result) { shown = 0; phase = "ask"; return }
+        if (error) { problem = error; phase = "failed"; return }
+        if (result) folder = result
+        phase = "done"
     }
     function leave() {
         // Half of a removal helps nobody, so that one runs to its end.

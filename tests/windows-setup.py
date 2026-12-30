@@ -92,7 +92,15 @@ setup, portable = windows(args.setup), windows(args.portable)
 picture("setup.png", setup)
 script = out / "begin.js"
 script.write_text(f"janela.folder = {json.dumps(folder)}\njanela.begin()\n", encoding="utf-8")
+cancel = out / "cancel.js"
+cancel.write_text(f"janela.folder = {json.dumps(folder)}\n" + (pathlib.Path(__file__).parent / "setup-cancel.js").read_text(), encoding="utf-8")
+code, text = run(setup, "--script", windows(cancel))
+print("" if code == 0 else text, end="")
+check("setup can be cancelled while it writes", code == 0)
+left = lambda: list(there(folder).glob(".fyzen-*"))
+check("and leaves nothing behind", not there(folder).exists() and not left())
 picture("setup-writing.png", setup, "--script", windows(script), wait=2600)
+check("nor does it when closed meanwhile", not left())
 picture("setup-done.png", setup, "--script", windows(script), wait=9000)
 exe = folder + r"\fyzen-explorer.exe"
 check("setup's window installs into the chosen folder", there(exe).is_file())

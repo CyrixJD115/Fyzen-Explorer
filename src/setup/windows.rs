@@ -68,7 +68,10 @@ pub fn install(choice: &Choice) -> io::Result<PathBuf> {
     if !same {
         fs::create_dir_all(&folder)?;
         let (new, old) = (aside(&folder, "new")?, aside(&folder, "old")?);
-        write_all(&from, &new, &list)?;
+        write_all(&from, &new, &list).inspect_err(|_| {
+            // It goes if nothing is in it.
+            let _ = fs::remove_dir(&folder);
+        })?;
         let before = listed(&folder);
         let result = swap(&folder, &new, &old, &before, &list);
         let _ = fs::remove_dir_all(&new);
