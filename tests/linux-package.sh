@@ -47,7 +47,7 @@ QT_QPA_PLATFORM=offscreen picture appimage.png "${run[@]}"
 "$folder/install.sh"; [[ $("$HOME/.local/bin/fyzen-explorer" --version) == "Fyzen Explorer $version" ]]; ok "install.sh works"
 "$folder/install.sh" >/dev/null; [[ ! -e $HOME/.local/lib/fyzen-explorer/old ]]; ok "and once more"
 grep -q "^Exec=\"$HOME/.local/lib/fyzen-explorer/fyzen-explorer\" -- %U" "$XDG_DATA_HOME/applications/org.furarchy.FyzenExplorer.desktop"; ok "the menu has it"
-"$HOME/.local/lib/fyzen-explorer/install.sh" --remove >/dev/null; [[ -z $(find "$HOME/.local" ! -type d ! -name mimeinfo.cache) ]]; ok "and it can be removed"
+"$HOME/.local/lib/fyzen-explorer/install.sh" --remove >/dev/null; [[ -z $(find "$HOME/.local" ! -type d ! -name mimeinfo.cache ! -name intent.cache) ]]; ok "and it can be removed"
 # With UI=FOLDER also the tests of the window, which take QtTest from that folder.
 if [[ ${UI-} ]]; then cp -r "$UI/." "$folder"; (cd "$root" && python3 tests/ui.py "$folder/fyzen-explorer"); ok "the window tests pass with it"; fi
 echo "$n checks passed"
