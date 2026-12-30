@@ -145,5 +145,10 @@ broken = out / "broken.exe"
 broken.write_bytes(args.portable.read_bytes()[:-1000])
 code, text = run(windows(broken), "--version")
 check("a broken download says so", code == 1 and "damaged" in text)
-broken.unlink()
+for _ in range(20):  # a scanner may still hold it
+    try:
+        broken.unlink()
+        break
+    except PermissionError:
+        time.sleep(0.5)
 print(f"{count} checks passed")

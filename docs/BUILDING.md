@@ -40,7 +40,7 @@ With `FYZEN_QT` on Linux, Fyzen builds with that Qt as well, and with
 
 ## Releases
 
-A tag `v1.2.3` builds, tests and publishes them, see
+A tag `v1.2.3` builds and tests them and makes a draft of the release to look over, see
 [the workflow](../.github/workflows/build.yml). The parts can run alone:
 
 | System | Make | Test |

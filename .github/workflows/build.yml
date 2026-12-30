@@ -113,16 +113,16 @@ jobs:
           export VCToolsRedistDir=$(cygpath -w "$redist/$(ls "$redist" | grep '^14' | sort -V | tail -1)")
           python3 packaging/windows/package.py --binary target/release/fyzen-explorer.exe --qt qt --tar tar --out dist
       - name: Pack for macOS
-        if: matrix.os == 'macos-15'
+        if: matrix.os == 'macos-15-intel'
         run: |
-          rustup target add x86_64-apple-darwin
-          cargo build --release --locked --target x86_64-apple-darwin
+          rustup target add aarch64-apple-darwin
+          cargo build --release --locked --target aarch64-apple-darwin
           python3 -m venv "$RUNNER_TEMP/venv"; source "$RUNNER_TEMP/venv/bin/activate"
           pip install --quiet dmgbuild==1.6.7
           python3 packaging/macos/package.py --binary target/release/fyzen-explorer \
-            --binary target/x86_64-apple-darwin/release/fyzen-explorer --qt qt --out dist
+            --binary target/aarch64-apple-darwin/release/fyzen-explorer --qt qt --out dist
       - uses: actions/upload-artifact@v7
-        if: matrix.os != 'macos-15-intel'
+        if: matrix.os != 'macos-15'
         with:
           name: release-${{ runner.os }}
           path: dist/Fyzen-Explorer-*
@@ -220,5 +220,5 @@ jobs:
             test -s "Fyzen-Explorer-$version-$kind"
           done
           sha256sum Fyzen-Explorer-* > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Fyzen Explorer $version" \
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Fyzen Explorer $version" \
             --notes-file "../packaging/notes/$version.md" Fyzen-Explorer-* SHA256SUMS.txt
