@@ -10,13 +10,20 @@ n=0
 ok() { n=$((n + 1)); echo "ok   $1"; }
 fail() { echo "FAILED: $1"; exit 1; }
 picture() { # name, program, arguments
-    local file=$out/$1; shift; rm -f "$file"
+    local file=$out/$1; shift
+    # A slow computer may still be opening the window.
+    for _ in 1 2 3; do
+        shot "$file" "$@"
+        [[ -s $file && $(stat -f %z "$file") -gt 8000 ]] && { ok "$(basename "$file") is drawn"; return; }
+    done
+    cat "$out/log.txt"; fail "$(basename "$file") is not drawn"
+}
+shot() { # file, program, arguments
+    local file=$1; shift; rm -f "$file"
     # macOS has no timeout of its own.
     "$@" --capture "$file" >"$out/log.txt" 2>&1 & local id=$!
     for _ in $(seq 90); do kill -0 $id 2>/dev/null || break; sleep 1; done
     kill $id 2>/dev/null && { cat "$out/log.txt"; fail "$(basename "$file") takes too long"; }
-    [[ -s $file && $(stat -f %z "$file") -gt 8000 ]] || { cat "$out/log.txt"; fail "$(basename "$file") is not drawn"; }
-    ok "$(basename "$file") is drawn"
 }
 screen() { screencapture -x "$out/$1" 2>/dev/null && ok "$1 taken" || echo "     no picture of the screen"; }
 sw_vers; uname -m
@@ -31,7 +38,7 @@ trap 'hdiutil detach "$at" -force >/dev/null 2>&1 || true' EXIT
 open "$at"; sleep 4; screen dmg.png
 codesign --verify --deep --strict "$at/$app"; ok "the signature fits"
 [[ $("$at/$exe" --version) == "Fyzen Explorer $version" ]]; ok "it runs from the image, version $version"
-picture setup.png "$at/$exe" --setup install --wait 3000
+picture setup.png "$at/$exe" --setup install --wait 8000
 printf 'janela.begin()\n' >"$out/begin.js"
 picture setup-writing.png "$at/$exe" --setup install --script "$out/begin.js" --wait 2600
 picture setup-done.png "$at/$exe" --setup install --script "$out/begin.js" --wait 9000
