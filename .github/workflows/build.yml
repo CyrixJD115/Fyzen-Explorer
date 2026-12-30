@@ -140,8 +140,6 @@ jobs:
           - { name: macOS 15 (Apple silicon), os: macos-15, kind: macOS }
           - { name: macOS 15 (Intel), os: macos-15-intel, kind: macOS }
           - { name: macOS 26 (Apple silicon), os: macos-26, kind: macOS }
-          - { name: Windows Server 2022, os: windows-2022, kind: Windows }
-          - { name: Windows Server 2025, os: windows-2025, kind: Windows }
           - { name: Windows 11 on Arm, os: windows-11-arm, kind: Windows }
           - { name: Ubuntu 22.04, os: ubuntu-22.04, kind: Linux }
           - { name: Ubuntu 24.04, os: ubuntu-24.04, kind: Linux }
