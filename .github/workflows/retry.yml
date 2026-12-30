@@ -1,0 +1,43 @@
+# GitHub sometimes has no Mac free for a job. It waits 15 minutes and gives the job up,
+# which looks like a failure and holds back a release. Such a job never got a machine, so
+# it is safe to ask again. Jobs that ran and failed are left as they are.
+name: Ask again for a machine
+on:
+  workflow_run:
+    workflows: ["Build and test"]
+    types: [completed]
+permissions:
+  actions: write
+  contents: read
+jobs:
+  again:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id }}
+      REF: ${{ github.event.workflow_run.head_branch }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - run: |
+          for try in 1 2 3 4 5; do
+            bad=$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN/jobs?filter=latest&per_page=100" -q '.jobs[]
+              | select(.conclusion != "success" and .conclusion != "skipped")
+              | if .conclusion == "cancelled" and (.steps | length) == 0 and (.runner_id // 0) == 0
+                then "no machine: \(.name)" else "failed: \(.name)" end')
+            if [ -z "$bad" ]; then echo "Everything passed."; exit 0; fi
+            echo "$bad"
+            if grep -q "^failed: " <<<"$bad"; then echo "This needs a look, not another try."; exit 0; fi
+            # An old run would push a newer one on the same branch aside.
+            if [ "$(gh api "repos/$GH_REPO/commits/$REF" -q .sha)" != "$SHA" ]; then echo "There is a newer commit."; exit 0; fi
+            sleep 300
+            gh run rerun "$RUN" --failed || true
+            sleep 60
+            until [ "$(gh run view "$RUN" --json status -q .status)" = completed ]; do sleep 60; done
+          done
+          echo "Still no machine after five tries."; exit 1
