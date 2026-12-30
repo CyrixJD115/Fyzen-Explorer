@@ -99,8 +99,12 @@ def bundle(args, out):
                 rpath(target, "$ORIGIN")
                 run("patchelf", "--set-soname", name, target)
             todo.append(target)
-    for name in ("bsdtar", ):
-        shutil.copy(args.tar / name, out)
+    # The twin of libxkbcommon-x11, see loadMissing in src/qt.cpp.
+    twin = fallback / "xkb/libxkbcommon.so.0"
+    twin.parent.mkdir()
+    shutil.copy(system_library(twin.name), twin)
+    rpath(twin, "$ORIGIN")
+    shutil.copy(args.tar / "bsdtar", out)
     more = "bsdtar of libarchive (BSD-2-Clause, see libarchive.txt), with zlib, bzip2, liblzma and zstd\nLibraries of Ubuntu 22.04 in lib/fallback and lib (MIT, BSD, LGPL-2.1-or-later), sources: https://packages.ubuntu.com/jammy/"
     common.licenses(out / "licenses", "x86_64-unknown-linux-gnu", more=more)
     shutil.copy(args.tar / "libarchive.txt", out / "licenses")

@@ -348,15 +348,66 @@ static bool hyprlandWindow() {
 
 #ifdef Q_OS_LINUX
 #include <dlfcn.h>
+#include <unistd.h>
 // Releases bring libraries along that some systems lack. That of the system
 // comes first, since it fits the rest of the system. What is loaded here is
 // found under its name when a plugin asks for it.
 static void loadMissing() {
   QDir folder(QFileInfo(QFile::symLinkTarget("/proc/self/exe")).path() + "/lib/fallback");
+  // This one knows the insides of libxkbcommon, which is loaded by now, and only
+  // gets along with its twin. Where X11 lacks it, start over with both of ours.
+  const char *pair = "libxkbcommon-x11.so.0", *mark = "FYZEN_XKB";
+  const auto twin = QFile::encodeName(folder.filePath("xkb/libxkbcommon.so.0"));
+  const bool ours = qEnvironmentVariableIsSet(mark);
+  if (ours) {
+    // What Fyzen starts shall not have it.
+    const auto before = qgetenv(mark);
+    before.isEmpty() ? qunsetenv("LD_PRELOAD") : qputenv("LD_PRELOAD", before);
+    qunsetenv(mark);
+  } else if (QFile::exists(QFile::decodeName(twin)) && !dlopen(pair, RTLD_LAZY)) {
+    const auto platform = qgetenv("QT_QPA_PLATFORM");
+    if (platform.isEmpty() ? qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY") : platform.startsWith("xcb")) {
+      const auto before = qgetenv("LD_PRELOAD");
+      qputenv(mark, before);
+      qputenv("LD_PRELOAD", before.isEmpty() ? twin : twin + ':' + before);
+      QFile line("/proc/self/cmdline");
+      if (line.open(QIODevice::ReadOnly)) {
+        auto words = line.readAll().split('\0');
+        words.removeLast(); // each ends with a zero
+        std::vector<char *> argv;
+        for (auto &word : words)
+          argv.push_back(word.data());
+        argv.push_back(nullptr);
+        execv("/proc/self/exe", argv.data());
+      }
+      qputenv("LD_PRELOAD", before);
+      qunsetenv(mark);
+    }
+  }
   for (const auto &name : folder.entryList({"*.so*"}, QDir::Files))
-    if (!dlopen(name.toLocal8Bit().constData(), RTLD_LAZY | RTLD_GLOBAL))
+    if ((ours || name != pair) && !dlopen(name.toLocal8Bit().constData(), RTLD_LAZY | RTLD_GLOBAL))
       dlopen(QFile::encodeName(folder.filePath(name)).constData(), RTLD_LAZY | RTLD_GLOBAL);
 }
+#endif
+
+#ifdef Q_OS_LINUX
+// On X11, Qt 6.12 may take a close event from its queue while it draws a frame,
+// and goes on with the window that is gone by then. So close it right after.
+class LateClose : public QObject {
+  bool now = false;
+  bool eventFilter(QObject *target, QEvent *event) override {
+    auto *window = qobject_cast<QWindow *>(target);
+    if (event->type() != QEvent::Close || now || !window)
+      return QObject::eventFilter(target, event);
+    event->ignore();
+    QTimer::singleShot(0, window, [this, window] {
+      now = true;
+      window->close();
+      now = false;
+    });
+    return true;
+  }
+};
 #endif
 
 #ifdef Q_OS_MACOS
@@ -521,6 +572,11 @@ int launch(rust::Str input) {
     return 1;
   instance.controller = ui.controller;
   instance.window = window;
+#ifdef Q_OS_LINUX
+  LateClose late;
+  if (QGuiApplication::platformName() == "xcb")
+    window->installEventFilter(&late);
+#endif
 #ifdef Q_OS_MACOS
   opened.instance = &instance;
   QTimer::singleShot(0, &opened, &OpenedFiles::deliver);

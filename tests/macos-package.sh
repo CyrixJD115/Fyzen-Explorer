@@ -20,7 +20,7 @@ picture() { # name, program, arguments
 }
 screen() { screencapture -x "$out/$1" 2>/dev/null && ok "$1 taken" || echo "     no picture of the screen"; }
 sw_vers; uname -m
-version=$(plutil -extract CFBundleShortVersionString raw "$(dirname "$image")/$app/Contents/Info.plist" 2>/dev/null || basename "$image" | cut -d- -f3)
+version=$(basename "$image" | cut -d- -f3)
 
 rm -rf "/Applications/$app" "$HOME/Applications/$app"
 hdiutil verify "$image" >/dev/null 2>&1; ok "the image is whole"

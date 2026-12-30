@@ -76,7 +76,8 @@ Window {
             job = 0
             const stopped = stopping
             stopping = false
-            if (closing) { Qt.quit(); return }
+            // Not at work any more, or closing would be refused once again.
+            if (closing) { phase = "ask"; Qt.quit(); return }
             if (error && stopped) { shown = 0; phase = "ask"; return }
             if (error) { problem = error; phase = "failed"; return }
             if (result) folder = result
