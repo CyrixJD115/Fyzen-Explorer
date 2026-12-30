@@ -1,4 +1,5 @@
 #pragma once
+#include <QBuffer>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QIcon>

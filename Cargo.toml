@@ -5,7 +5,6 @@ edition = "2024"
 rust-version = "1.90"
 license = "GPL-3.0-or-later"
 description = "Fyzen Explorer, a holographic file manager in Rust and Qt Quick for Linux, macOS and Windows"
-homepage = "https://github.com/CyrixJD115/Fyzen-Explorer"
 repository = "https://github.com/CyrixJD115/Fyzen-Explorer"
 publish = false
 
