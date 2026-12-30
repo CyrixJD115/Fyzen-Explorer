@@ -32,7 +32,7 @@ class Instance : public QObject {
     QMetaObject::invokeMethod(
         controller, "receive",
         Q_ARG(QVariant, request["paths"].toVariant().toStringList()),
-        Q_ARG(QVariant, request["properties"].toBool()), Q_ARG(QVariant, false),
+        Q_ARG(QVariant, request["properties"].toBool()), Q_ARG(QVariant, request["reuse"].toBool()),
         Q_ARG(QVariant, request["select"].toBool()));
     if (request["settings"].toBool())
       QMetaObject::invokeMethod(window, "openSettings");
@@ -89,8 +89,9 @@ public:
     }
     return false;
   }
-  void open(const QStringList &paths) {
-    show({{"paths", QJsonArray::fromStringList(paths)}});
+  // To reuse puts the first folder into the tab that is there.
+  void open(const QStringList &paths, bool reuse) {
+    show({{"paths", QJsonArray::fromStringList(paths)}, {"reuse", reuse}});
   }
 };
 #include "instance.hpp.moc"

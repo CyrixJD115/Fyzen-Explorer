@@ -417,7 +417,8 @@ class OpenedFiles : public QObject {
   bool eventFilter(QObject *target, QEvent *event) override {
     if (event->type() != QEvent::FileOpen)
       return QObject::eventFilter(target, event);
-    const auto path = static_cast<QFileOpenEvent *>(event)->file();
+    // Folders come with a slash at their end.
+    const auto path = QDir::cleanPath(static_cast<QFileOpenEvent *>(event)->file());
     // What was named on the command line comes as an event once more.
     const bool known = age.elapsed() < 10000 && given.removeOne(QFileInfo(path).canonicalFilePath());
     if (!path.isEmpty() && !known) {
@@ -430,11 +431,14 @@ class OpenedFiles : public QObject {
 public:
   QStringList waiting, given;
   QElapsedTimer age;
+  bool fresh = true; // nothing was asked for yet
   Instance *instance = nullptr;
   void deliver() {
     if (!instance || waiting.isEmpty())
       return;
-    instance->open(waiting);
+    // Started by opening a folder, Fyzen shows that instead of its first tab.
+    instance->open(waiting, fresh && age.elapsed() < 10000);
+    fresh = false;
     waiting.clear();
   }
 };
@@ -506,6 +510,7 @@ int launch(rust::Str input) {
   opened.age.start();
   for (const auto &path : options["paths"].toStringList())
     opened.given << QFileInfo(path).canonicalFilePath();
+  opened.fresh = opened.given.isEmpty();
   app.installEventFilter(&opened);
 #endif
   options["hyprland"] = hyprlandWindow();
