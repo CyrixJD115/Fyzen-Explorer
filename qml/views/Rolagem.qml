@@ -100,13 +100,14 @@ Item {
         width: maTrilho.containsMouse || maTrilho.pressed ? 10 : 6
         height: parent.height
         Behavior on width { enabled: !Tema.reduzir; NumberAnimation { duration: Tema.d(90) } }
-        Rectangle { anchors.fill: parent; color: Tema.alfa(Tema.linha, maTrilho.containsMouse ? 0.55 : 0.25) }
+        Rectangle { anchors.fill: parent; radius: Tema.rounded(0, 5); color: Tema.alfa(Tema.linha, (maTrilho.containsMouse ? 0.55 : 0.25) * (1 - 0.7 * Tema.soft)) }
         Rectangle {
             id: alca
             width: parent.width
             y: r.cabe ? 0 : (trilho.height - height) * (r.limitar(r.alvo.contentY) - r.inicio) / (r.fim - r.inicio)
             height: r.alvo ? Math.min(trilho.height, Math.max(30, r.alvo.visibleArea.heightRatio * trilho.height)) : 0
-            color: Tema.alfa(Tema.destaque, maTrilho.pressed && maTrilho.arrastando ? 1 : 0.6)
+            radius: Tema.rounded(0, 5)
+            color: maTrilho.pressed && maTrilho.arrastando ? Tema.destaque : Tema.alfa(Tema.mistura(Tema.muted, Tema.destaque, Math.min(1, Tema.wire)), 0.6)
         }
         MouseArea {
             id: maTrilho

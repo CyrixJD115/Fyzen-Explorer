@@ -40,7 +40,7 @@ Modal {
         Codigo {
             anchors.verticalCenter: parent.verticalCenter; tamanho: 11; color: Tema.secundaria
             text: !mp.info ? Ds.t("posse.lendo") : mp.nada ? Ds.t("posse.suas", { t: mp.info.total })
-                : Ds.t(mp.info.completo ? "posse.outros" : "posse.pelomenos", { o: mp.info.outros, t: mp.info.total, d: mp.info.donos.join(", ").toUpperCase() || "?" })
+                : Ds.t(mp.info.completo ? "posse.outros" : "posse.pelomenos", { o: mp.info.outros, t: mp.info.total, d: (Tema.caps ? mp.info.donos.join(", ").toUpperCase() : mp.info.donos.join(", ")) || "?" })
         }
     }
     Marcador { id: dentro; visible: !mp.protegido && !!mp.info && mp.info.temPasta; texto: Ds.t("posse.dentro") }

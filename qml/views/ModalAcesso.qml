@@ -42,7 +42,7 @@ Modal {
         width: parent.width; spacing: 2
         Repeater {
             model: ma.caminhos.slice(0, 6)
-            Text { textFormat: Text.PlainText; required property string modelData; text: "> " + modelData; width: parent.width; elide: Text.ElideMiddle; font.family: Tema.fTexto; font.pixelSize: 12; color: Tema.texto2 }
+            Text { textFormat: Text.PlainText; required property string modelData; text: "> " + modelData; width: parent.width; elide: Text.ElideMiddle; font: Tema.nome(12); color: Tema.texto2 }
         }
         Codigo { visible: ma.caminhos.length > 6; text: "+" + (ma.caminhos.length - 6); tamanho: 10 }
     }

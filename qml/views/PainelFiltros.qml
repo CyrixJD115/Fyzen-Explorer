@@ -42,7 +42,7 @@ Item {
     }
     function limpar() { conteudo = false; grupo = ""; desdeDias = 0; faixa = 0; tag = ""; avaliacaoMin = 0 }
 
-    Chanfro { anchors.fill: parent; corte: 8; preenchimento: Tema.elevado; borda: Tema.secundaria }
+    Chanfro { anchors.fill: parent; corte: 8; preenchimento: Tema.elevado; borda: Tema.lit(Tema.secundaria, 1) }
     MouseArea { anchors.fill: parent }
     component Linha: Row {
         property string rotulo: ""
@@ -57,7 +57,7 @@ Item {
         spacing: 8
         Row {
             spacing: 10
-            Rotulo { text: Ds.t("filtro.titulo"); tamanho: 13; color: Tema.secundaria }
+            Rotulo { text: Ds.t("filtro.titulo"); tamanho: 13; color: Tema.wire < 0.5 ? Tema.texto : Tema.secundaria }
             Codigo { anchors.verticalCenter: parent.verticalCenter; tamanho: 11; color: Tema.texto2; text: pf.texto ? "“" + pf.texto + "”" : Ds.t("filtro.semTexto") }
         }
         Marcador { texto: Ds.t("filtro.conteudo"); marcado: pf.conteudo; onAlternado: (v) => pf.conteudo = v }

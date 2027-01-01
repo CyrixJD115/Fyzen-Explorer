@@ -42,8 +42,8 @@ Item {
     Item {
         id: cab
         width: parent.width; height: 26
-        Rectangle { anchors.fill: parent; color: Tema.alfa(Tema.painel, 0.9) }
-        Rectangle { y: parent.height - 1; width: parent.width; height: 1; color: Tema.alfa(Tema.destaque, 0.5) }
+        Rectangle { anchors.fill: parent; color: Tema.alfa(Tema.painel, 0.9 * Math.min(1, Tema.wire)) }
+        Rectangle { y: parent.height - 1; width: parent.width; height: 1; color: Tema.lit(Tema.destaque, 0.5) }
         Row {
             x: 12 + 20
             height: parent.height
@@ -80,7 +80,7 @@ Item {
             anchors.right: c.direita ? parent.right : undefined; anchors.rightMargin: 10
             x: c.direita ? 0 : 4
             text: c.texto + (c.ativa ? (v.aba.decrescente ? " ▾" : " ▴") : "")
-            tamanho: 10; font.bold: c.ativa
+            tamanho: 10; forte: c.ativa
             color: c.ativa ? Tema.destaque : Tema.texto2
         }
         MouseArea {
@@ -123,9 +123,9 @@ Item {
             width: lista.width; height: 30
             Row {
                 x: 8; y: 9; spacing: 10
-                Rotulo { text: parent.parent.section; tamanho: 13; color: Tema.secundaria }
+                Rotulo { text: parent.parent.section; tamanho: 13; color: Tema.wire < 0.5 ? Tema.texto : Tema.secundaria }
             }
-            Rectangle { y: parent.height - 3; x: 8; width: parent.width - 16; height: 1; color: Tema.alfa(Tema.secundaria, 0.5) }
+            Rectangle { y: parent.height - 3; x: 8; width: parent.width - 16; height: 1; color: Tema.lit(Tema.secundaria, 0.5) }
         }
 
         AreaVazia {
@@ -188,18 +188,20 @@ Item {
         readonly property bool sel: !fantasma && (!!model.selecionado || elastico.marcados.has(index))
         Rectangle {
             anchors.fill: parent
-            color: d.sel ? Tema.selecao : (ia.containsMouse ? Tema.hover : (d.index % 2 ? Tema.alfa(Tema.alternado, 0.6) : "transparent"))
+            radius: Tema.rounded(0, 7)
+            color: d.sel ? Tema.selecao : (ia.containsMouse ? Tema.hover : (d.index % 2 ? Tema.alfa(Tema.alternado, 0.6 - 0.35 * Tema.soft) : "transparent"))
             Behavior on color { enabled: Tema.desktop; ColorAnimation { duration: Tema.rapido } }
             border.width: d.atual ? 1 : 0
             border.color: Tema.secundaria
         }
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
+            opacity: Tema.marks
             width: 3; height: d.sel ? parent.height : 0; color: Tema.destaque
             Behavior on height { NumberAnimation { duration: Tema.rapido; easing.type: Easing.OutCubic } }
         }
         AlvoSoltar { id: alvoL; anchors.fill: parent; destino: d.model.ehPasta ? d.model.caminho : "" }
-        Rectangle { anchors.fill: parent; color: "transparent"; border.color: Tema.destaque; visible: alvoL.sobre }
+        Rectangle { anchors.fill: parent; radius: Tema.rounded(0, 7); color: "transparent"; border.color: Tema.destaque; visible: alvoL.sobre }
         Row {
             id: colunas
             x: 8; width: parent.width - x; height: parent.height
@@ -225,7 +227,7 @@ Item {
                     visible: !d.editando
                     x: ic.width + 6; width: Math.max(0, parent.width - x - 6); anchors.verticalCenter: parent.verticalCenter
                     text: Ds.decifrar(d.model.nome || "", d.parte) + (d.model.ehLink ? "  →" : ""); elide: Text.ElideMiddle
-                    font.family: Tema.fTexto; font.pixelSize: v.px(13)
+                    font: Tema.nome(v.px(13))
                     color: d.model.oculto ? Tema.texto3 : (d.sel ? Tema.texto : (d.model.ehPasta ? Tema.texto : Tema.texto2))
                 }
             }
@@ -233,30 +235,30 @@ Item {
                 textFormat: Text.PlainText
                 visible: v.busca; width: v.wPasta; anchors.verticalCenter: parent.verticalCenter
                 text: d.model.local || d.model.pastaPai || ""; elide: Text.ElideLeft
-                font.family: Tema.fTexto; font.pixelSize: v.px(12); color: Tema.texto2
+                font: Tema.nome(v.px(12)); color: Tema.texto2
             }
             Text {
                 textFormat: Text.PlainText
                 visible: v.vTipo; width: v.wTipo - 8; anchors.verticalCenter: parent.verticalCenter
                 text: v.lixeira ? (d.model.origem || "").replace(/^\/home\/[^/]+/, "~") : Ds.tipoDe({ ehPasta: d.model.ehPasta, grupo: d.model.grupo, nome: d.model.nome })
                 elide: v.lixeira ? Text.ElideLeft : Text.ElideRight
-                font.family: Tema.fTexto; font.pixelSize: v.px(12); color: Tema.texto2
+                font: Tema.nome(v.px(12)); color: Tema.texto2
             }
             Item { visible: v.vTipo; width: 8; height: 1 }
             Text {
                 textFormat: Text.PlainText
                 visible: v.vTam
                 width: v.wTam - 10; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignRight
-                text: d.model.ehPasta ? ((d.model.filhos ?? -1) < 0 ? "…" : (d.model.filhosLimite || d.model.filhos >= 999 ? "999+" : d.model.filhos) + " it.") : d.model.tamanhoTexto || ""
-                font.family: Tema.fMono; font.pixelSize: v.px(11); color: Tema.texto2
+                text: d.model.ehPasta ? Ds.dentro(d.model.filhos ?? -1, d.model.filhosLimite) : d.model.tamanhoTexto || ""
+                font: Tema.numero(v.px(11)); color: Tema.texto2
             }
             Item { visible: v.vTam; width: 10; height: 1 }
-            Text { textFormat: Text.PlainText; visible: v.vData; width: v.wData - 10; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignRight; text: d.model.modificadoTexto || ""; font.family: Tema.fMono; font.pixelSize: v.px(11); color: Tema.texto2 }
+            Text { textFormat: Text.PlainText; visible: v.vData; width: v.wData - 10; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignRight; text: d.model.modificadoTexto || ""; font: Tema.numero(v.px(11)); color: Tema.texto2 }
             Item { visible: v.vData; width: 10; height: 1 }
             Text {
                 textFormat: Text.PlainText
                 visible: v.vHex; width: v.wCod; anchors.verticalCenter: parent.verticalCenter
-                text: d.model.codigo || ""; font.family: Tema.fMono; font.pixelSize: v.px(11)
+                text: d.model.codigo || ""; font: Tema.mono(v.px(11))
                 color: d.sel ? Tema.texto2 : Tema.texto3
             }
             Text {
@@ -264,7 +266,7 @@ Item {
                 visible: v.vPerm; width: v.wPerm; anchors.verticalCenter: parent.verticalCenter
                 text: v.lixeira ? (d.model.apagadoEm || "") : (d.model.permissoes || "")
                 elide: Text.ElideRight
-                font.family: Tema.fMono; font.pixelSize: v.px(11); color: Tema.texto2
+                font: v.lixeira ? Tema.numero(v.px(11)) : Tema.mono(v.px(11)); color: Tema.texto2
             }
         }
         Digital {

@@ -415,12 +415,15 @@ Item {
                 Behavior on y { enabled: !Tema.reduzir && !pilha.quieta; NumberAnimation { duration: Tema.rapido; easing.type: Easing.OutCubic } }
                 Chanfro {
                     x: 5; y: -5; width: parent.width; height: parent.height; corte: 9
-                    preenchimento: Tema.alfa(Tema.secundaria, 0.03); borda: Tema.alfa(dp.sel ? Tema.destaque : Tema.secundaria, dp.sel ? 0.5 : 0.22)
+                    opacity: Tema.marks
+                    visible: opacity > 0
+                    preenchimento: Tema.alfa(Tema.secundaria, 0.03); borda: Tema.lit(dp.sel ? Tema.destaque : Tema.secundaria, dp.sel ? 0.5 : 0.22)
                 }
                 Chanfro {
                     anchors.fill: parent; corte: 9
-                    preenchimento: dp.sel ? Tema.alfa(Tema.destaque, 0.85) : Tema.alfa(Tema.secundaria, ia.containsMouse ? 0.12 : 0.06)
-                    borda: dp.sel ? Tema.destaque : Tema.alfa(Tema.secundaria, ia.containsMouse ? 1 : 0.55)
+                    luz: 0.5 * Tema.soft
+                    preenchimento: dp.sel ? Tema.alfa(Tema.destaque, Tema.solid ? 0.85 : 0.22) : Tema.alfa(Tema.mistura(Tema.texto, Tema.secundaria, Math.min(1, Tema.wire)), ia.containsMouse ? 0.12 : 0.06)
+                    borda: dp.sel ? Tema.destaque : Tema.lit(Tema.secundaria, ia.containsMouse ? 1 : 0.55)
                     espessura: dp.sel || (dp.k === v.cursor && Ds.janela.focoNaArea) ? 2 : 1
                     Behavior on preenchimento { ColorAnimation { duration: Tema.rapido } }
                     Behavior on borda { ColorAnimation { duration: Tema.rapido } }
@@ -442,12 +445,13 @@ Item {
                     visible: dp.arq && !miniA.ok
                     fonte: dp.arq ? (dp.m.iconeUrl || "") : ""
                     path: dp.arq ? dp.caminho : ""
-                    cor: dp.sel ? Tema.escuro : Tema.secundaria
+                    cor: dp.sel && Tema.solid ? Tema.escuro : Tema.secundaria
                 }
-                Codigo { x: 9; y: 5; text: dp.m.codigo || ""; tamanho: 8; color: dp.sel ? Tema.escuro : Tema.texto3 }
+                Enfeite { de: 57; x: 9; y: 5; Codigo { mono: true; text: dp.m.codigo || ""; tamanho: 8; color: dp.sel ? Tema.escuro : Tema.texto3 } }
             }
             Rectangle {
-                visible: dp.sel
+                visible: dp.sel && opacity > 0
+                opacity: Tema.marks
                 x: 3; y: rotulo.y + 2; width: 3; height: 14
                 color: dp.grupo ? Tema.secundaria : Tema.destaque
             }
@@ -457,9 +461,10 @@ Item {
                 y: pilha.y + pilha.height + 6; x: 8; width: parent.width - 16
                 aceso: dp.sel; titulo: dp.grupo; parte: dp.parte
                 nome: dp.grupo ? dp.g.rotulo : (dp.m.nome || "")
-                codigo: dp.grupo ? dp.g.codigo + " · " + dp.g.quantidade + " · " + dp.g.tamanhoTexto
+                codigo: dp.grupo ? (Tema.codes ? dp.g.codigo + " · " : "") + dp.g.quantidade + (Tema.caps ? "" : dp.g.quantidade === 1 ? " item" : " items") + " · " + dp.g.tamanhoTexto
                       : dp.arq ? Ds.tipoDe({ ehPasta: false, grupo: dp.m.grupo, nome: dp.m.nome }).replace(/^.* · /, "") + " · " + (dp.m.tamanhoTexto || "")
-                      : (dp.m.codigo || "") + " · " + (dp.m.filhos === undefined || dp.m.filhos < 0 ? "…" : (dp.m.filhosLimite ? "999+" : dp.m.filhos))
+                      : (Tema.codes ? (dp.m.codigo || "") + " · " : "") + (dp.m.filhos === undefined || dp.m.filhos < 0 ? "…" : (dp.m.filhosLimite ? "999+" : dp.m.filhos))
+                        + (Tema.codes ? "" : dp.m.filhos === 1 ? " item" : " items")
             }
         }
         CampoRenomear {
@@ -529,8 +534,8 @@ Item {
         Row {
             x: 16; y: 14
             spacing: 12
-            Rotulo { text: v.leque ? v.leque.rotulo : ""; tamanho: 18; color: Tema.secundaria }
-            Codigo { anchors.verticalCenter: parent.verticalCenter; tamanho: 10; text: v.leque ? v.leque.codigo + " // " + v.leque.quantidade + " · " + v.leque.tamanhoTexto : "" }
+            Rotulo { text: v.leque ? v.leque.rotulo : ""; tamanho: 18; color: Tema.wire < 0.5 ? Tema.texto : Tema.secundaria }
+            Codigo { anchors.verticalCenter: parent.verticalCenter; tamanho: 10; text: v.leque ? (Tema.caps ? v.leque.codigo + " // " : "") + v.leque.quantidade + " · " + v.leque.tamanhoTexto : "" }
             Codigo {
                 visible: !!v.leque && v.leque.indices.length > 60
                 anchors.verticalCenter: parent.verticalCenter; tamanho: 10; color: Tema.destaque
@@ -538,7 +543,7 @@ Item {
             }
         }
         Codigo { anchors.right: parent.right; anchors.rightMargin: 16; y: 18; tamanho: 9; text: Ds.t("leque.fechar") }
-        Rectangle { x: 16; y: 44; width: parent.width - 32; height: 1; color: Tema.alfa(Tema.secundaria, 0.5) }
+        Rectangle { x: 16; y: 44; width: parent.width - 32; height: 1; color: Tema.lit(Tema.secundaria, 0.5) }
         GridView {
             id: fileira
             x: 16; y: 56
@@ -643,14 +648,17 @@ Item {
                         width: cartao.width; height: cartao.height
                         corte: 10
                         preenchimento: Tema.alfa(Tema.secundaria, 0.03)
-                        borda: Tema.alfa(dl.sel ? Tema.destaque : Tema.secundaria, dl.sel ? 0.5 : 0.22)
+                        borda: Tema.lit(dl.sel ? Tema.destaque : Tema.secundaria, dl.sel ? 0.5 : 0.22)
+                        opacity: Tema.marks
+                        visible: opacity > 0
                     }
                 }
                 Chanfro {
                     anchors.fill: parent
                     corte: 10
-                    preenchimento: dl.sel ? Tema.alfa(Tema.destaque, 0.85) : Tema.alfa(Tema.secundaria, ml.containsMouse ? 0.12 : 0.06)
-                    borda: dl.sel ? Tema.destaque : Tema.alfa(Tema.secundaria, ml.containsMouse ? 1 : 0.55)
+                    luz: 0.5 * Tema.soft
+                    preenchimento: dl.sel ? Tema.alfa(Tema.destaque, Tema.solid ? 0.85 : 0.22) : Tema.alfa(Tema.mistura(Tema.texto, Tema.secundaria, Math.min(1, Tema.wire)), ml.containsMouse ? 0.12 : 0.06)
+                    borda: dl.sel ? Tema.destaque : Tema.lit(Tema.secundaria, ml.containsMouse ? 1 : 0.55)
                     espessura: dl.sel || v.posLeque === dl.index ? 2 : 1
                 }
                 Image {
@@ -669,9 +677,9 @@ Item {
                     visible: !miniL.ok
                     fonte: dl.it.iconeUrl || ""
                     path: dl.it.caminho || ""
-                    cor: dl.sel ? Tema.escuro : Tema.secundaria
+                    cor: dl.sel && Tema.solid ? Tema.escuro : Tema.secundaria
                 }
-                Codigo { x: 10; y: 6; text: dl.it.codigo || ""; tamanho: 8; color: dl.sel ? Tema.escuro : Tema.texto3 }
+                Enfeite { de: 57; x: 10; y: 6; Codigo { mono: true; text: dl.it.codigo || ""; tamanho: 8; color: dl.sel ? Tema.escuro : Tema.texto3 } }
             }
             NomeLongo {
                 id: nomeL

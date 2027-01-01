@@ -146,6 +146,8 @@ Item {
         property bool ehPasta: false
         property bool oculto: false
         property bool sel: false
+        // Dark on a chosen tile that is all light.
+        readonly property bool tinta: sel && Tema.solid
         property int filhos: -1
         property bool limite: false
         readonly property bool atual: !fantasma && v.aba && v.aba.atual === idx && Ds.janela.focoNaArea
@@ -165,22 +167,24 @@ Item {
             Chanfro {
                 anchors.fill: parent
                 corte: 8
-                preenchimento: d.sel ? Tema.destaque : (ia.containsMouse ? Tema.alfa(Tema.destaque, 0.10) : Tema.alfa(Tema.painel, 0.85))
-                borda: alvo.sobre ? Tema.destaque : d.atual ? Tema.secundaria : (d.sel || ia.containsMouse ? Tema.destaque : Tema.alfa(Tema.destaque, 0.4))
+                preenchimento: d.sel ? Tema.alfa(Tema.destaque, Tema.solid ? 1 : 0.22) : (ia.containsMouse ? Tema.alfa(Tema.destaque, 0.10) : Tema.alfa(Tema.painel, 0.85 * Math.min(1, 0.25 + Tema.wire)))
+                borda: alvo.sobre ? Tema.destaque : d.atual ? Tema.secundaria : d.sel ? Tema.destaque : ia.containsMouse ? Tema.lit(Tema.destaque, 1) : Tema.lit(Tema.destaque, 0.4 - 0.25 * Tema.soft)
                 espessura: d.atual || alvo.sobre ? 2 : 1
                 Behavior on borda { ColorAnimation { duration: Tema.rapido } }
                 Behavior on preenchimento { ColorAnimation { duration: Tema.micro } }
             }
-            CodigoBarras { x: 10; y: 8; width: d.ehPasta && d.filhos >= 0 ? Math.min(44, parent.width * 0.36) : Math.min(70, parent.width * 0.55); height: 10; texto: d.codigo; cor: d.sel ? Tema.escuro : Tema.alfa(Tema.destaque, 0.85) }
+            CodigoBarras { visible: opacity > 0; opacity: enfeite.presenca; x: 10; y: 8; width: d.ehPasta && d.filhos >= 0 ? Math.min(44, parent.width * 0.36) : Math.min(70, parent.width * 0.55); height: 10; texto: d.codigo; cor: d.tinta ? Tema.escuro : Tema.alfa(Tema.destaque, 0.85) }
+            Enfeite { id: enfeite; de: 38 }
             Text {
                 textFormat: Text.PlainText
+                visible: d.ehPasta && d.filhos >= 0 || Tema.codes
                 anchors.right: parent.right; anchors.rightMargin: 8; y: d.ehPasta && d.filhos >= 0 ? 5 : 7
-                text: d.ehPasta && d.filhos >= 0 ? (d.limite || d.filhos >= 999 ? "999+" : d.filhos) + " it." : d.codigo.slice(2)
-                font.family: Tema.fMono; font.pixelSize: d.ehPasta && d.filhos >= 0 ? 11 : 8
-                color: d.sel ? Tema.escuro : d.ehPasta && d.filhos >= 0 ? Tema.texto2 : Tema.texto3
+                text: d.ehPasta && d.filhos >= 0 ? Ds.dentro(d.filhos, d.limite) : d.codigo.slice(2)
+                font: Tema.numero(d.ehPasta && d.filhos >= 0 ? 11 : 8)
+                color: d.tinta ? Tema.escuro : d.ehPasta && d.filhos >= 0 ? Tema.texto2 : Tema.texto3
             }
             Item {
-                x: 10; y: 22; width: parent.width - 20; height: parent.height - 60
+                x: 10; y: 22 - 8 * (1 - enfeite.presenca); width: parent.width - 20; height: parent.height - 60 + 4 * (1 - enfeite.presenca)
                 Image {
                     id: mini
                     anchors.fill: parent
@@ -199,7 +203,7 @@ Item {
                     fonte: d.iconeUrl
                     path: d.caminho
                     folder: d.ehPasta
-                    cor: d.sel ? Tema.escuro : (d.ehPasta ? Tema.destaque : Tema.texto2)
+                    cor: d.tinta ? Tema.escuro : (d.ehPasta ? Tema.destaque : Tema.texto2)
                     nitidez: d.oculto ? 0.5 : original ? 1 : 0.95
                 }
             }
@@ -208,14 +212,14 @@ Item {
                 x: 6; y: parent.height - 35; width: parent.width - 12
                 texto: d.nome; linhas: 2; parte: d.parte
                 tamanho: Math.round(11 * Math.sqrt(v.zm))
-                cor: d.sel ? Tema.escuro : (d.oculto ? Tema.texto3 : Tema.texto)
+                cor: d.tinta ? Tema.escuro : (d.oculto ? Tema.texto3 : Tema.texto)
             }
             Rectangle {
-                visible: d.sel && d.atual
+                visible: d.tinta && d.atual
                 anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 4
                 width: ent.implicitWidth + 6; height: 11
                 color: Tema.escuro
-                Text { textFormat: Text.PlainText; id: ent; anchors.centerIn: parent; text: "ENTER"; font.family: Tema.fMono; font.pixelSize: 7; font.bold: true; color: Tema.destaque }
+                Text { textFormat: Text.PlainText; id: ent; anchors.centerIn: parent; text: "ENTER"; font: Tema.numero(7, { bold: true }); color: Tema.destaque }
             }
         }
         Digital {
@@ -289,10 +293,10 @@ Item {
                 width: agr.width; height: v.cab + Math.ceil(modelData.n / v.colunas) * v.ch
                 Row {
                     y: 8; spacing: 10
-                    Rotulo { text: bloco.modelData.rotulo; tamanho: 15; color: Tema.secundaria }
-                    Codigo { anchors.verticalCenter: parent.verticalCenter; text: "// " + bloco.modelData.n; tamanho: 9 }
+                    Rotulo { text: bloco.modelData.rotulo; tamanho: 15; color: Tema.wire < 0.5 ? Tema.texto : Tema.secundaria }
+                    Codigo { anchors.verticalCenter: parent.verticalCenter; text: (Tema.caps ? "// " : "") + bloco.modelData.n; tamanho: 9 }
                 }
-                Rectangle { y: v.cab - 8; width: parent.width - 12; height: 1; color: Tema.alfa(Tema.secundaria, 0.5) }
+                Rectangle { y: v.cab - 8; width: parent.width - 12; height: 1; color: Tema.lit(Tema.secundaria, 0.5) }
                 // Keep a fixed pool for the viewport, one partial row and two
                 // buffer rows on either side. Only entering tiles change files.
                 readonly property bool inRange: y <= agr.contentY + agr.height + 2 * v.ch

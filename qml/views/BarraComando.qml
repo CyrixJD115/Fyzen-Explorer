@@ -100,7 +100,7 @@ Item {
             anchors.fill: parent; anchors.margins: bn.embedded ? 2 : 0; corte: 5
             visible: !bn.embedded || mb.containsMouse || bn.ativo
             preenchimento: bn.ativo ? Tema.selecao : mb.containsMouse && bn.habilitado ? Tema.hover : Tema.alfa(Tema.painel, 0.7)
-            borda: bn.ativo || mb.containsMouse ? Tema.destaque : Tema.linhaMarca
+            borda: bn.ativo || mb.containsMouse ? Tema.lit(Tema.destaque, 1) : Tema.lit(Tema.destaque, 0.35 * (1 - Tema.soft))
         }
         Row {
             anchors.centerIn: parent; spacing: 4
@@ -147,7 +147,7 @@ Item {
         anchors.left: nav.right; anchors.leftMargin: 10
         anchors.right: buscaCaixa.left; anchors.rightMargin: 10
         height: 26; anchors.verticalCenter: parent.verticalCenter
-        Chanfro { anchors.fill: parent; corte: 5; preenchimento: Tema.alfa(Tema.entrada, 0.9); borda: b.editando ? Tema.secundaria : Tema.alfa(Tema.destaque, 0.3) }
+        Chanfro { anchors.fill: parent; corte: 5; preenchimento: Tema.alfa(Tema.entrada, 0.9); borda: b.editando ? Tema.secundaria : Tema.lit(Tema.destaque, 0.3) }
         MouseArea { anchors.fill: parent; visible: !b.editando; cursorShape: Qt.IBeamCursor; onClicked: b.editarCaminho() }
         BotaoNav {
             id: parents
@@ -176,7 +176,7 @@ Item {
                     return -overflow
                 }
                 height: parent.height
-                Text { id: prefix; textFormat: Text.PlainText; anchors.verticalCenter: parent.verticalCenter; text: "/FYZEN:"; font.family: Tema.fMono; font.pixelSize: 11; color: Tema.texto3 }
+                Enfeite { id: prefix; de: 57; height: parent.height; Text { textFormat: Text.PlainText; anchors.verticalCenter: parent.verticalCenter; text: "/FYZEN:"; font: Tema.numero(11); color: Tema.texto3 } }
                 Repeater {
                     id: segments
                     model: b.aba ? b.aba.migalhas : []
@@ -186,22 +186,22 @@ Item {
                         required property var modelData
                         readonly property bool ultimo: index === (b.aba ? b.aba.migalhas.length - 1 : 0)
                         height: linha.height
-                        Text { textFormat: Text.PlainText; visible: seg.index > 0; anchors.verticalCenter: parent.verticalCenter; text: "/"; font.family: Tema.fMono; font.pixelSize: 11; color: Tema.texto3 }
+                        Text { textFormat: Text.PlainText; visible: seg.index > 0; anchors.verticalCenter: parent.verticalCenter; text: Tema.caps ? "/" : "›"; font: Tema.numero(11); color: Tema.texto3 }
                         Item {
                             width: rs.implicitWidth + 6; height: parent.height
-                            Rectangle { anchors.fill: parent; anchors.topMargin: 4; anchors.bottomMargin: 4; color: ms.containsMouse ? Tema.hover : "transparent" }
+                            Rectangle { anchors.fill: parent; anchors.topMargin: 4; anchors.bottomMargin: 4; radius: Tema.rounded(0, 6); color: ms.containsMouse ? Tema.hover : "transparent" }
                             Row {
                                 id: rs
                                 x: 3; anchors.verticalCenter: parent.verticalCenter
                                 spacing: 1
                                 Text {
                                     id: nm
-                                    textFormat: Text.PlainText; text: seg.modelData.nome
+                                    textFormat: Text.PlainText; text: seg.modelData.nome === "HOME" ? Tema.dito("HOME") : seg.modelData.nome
                                     width: Math.min(implicitWidth, Math.max(1, migalha.width - 90))
                                     elide: Text.ElideMiddle
-                                    font.family: Tema.fTexto; font.pixelSize: 13; color: seg.ultimo ? Tema.destaque : Tema.texto
+                                    font: Tema.nome(13); color: seg.ultimo ? Tema.mistura(Tema.texto, Tema.destaque, Math.min(1, Tema.wire)) : Tema.wire < 0.5 ? Tema.texto2 : Tema.texto
                                 }
-                                Text { textFormat: Text.PlainText; visible: seg.ultimo; text: " 0x" + seg.modelData.codigo; font.family: Tema.fMono; font.pixelSize: 9; color: Tema.texto3; anchors.baseline: nm.baseline }
+                                Text { textFormat: Text.PlainText; visible: seg.ultimo && Tema.codes; text: " 0x" + seg.modelData.codigo; font: Tema.numero(9); color: Tema.texto3; anchors.baseline: nm.baseline }
                             }
                             MouseArea {
                                 id: ms
@@ -234,7 +234,7 @@ Item {
             selectByMouse: true
             x: 8; width: parent.width - 16; height: parent.height
             verticalAlignment: TextInput.AlignVCenter
-            font.family: Tema.fTexto; font.pixelSize: 13
+            font: Tema.nome(13)
             color: Tema.texto
             selectionColor: Tema.alfa(Tema.destaque, 0.5)
             clip: true
@@ -267,7 +267,7 @@ Item {
             visible: b.editando && lista.length > 0
             y: parent.height + 3; width: Math.min(parent.width, 520); height: colS.implicitHeight + 8
             z: 80
-            Chanfro { anchors.fill: parent; corte: 6; preenchimento: Tema.elevado; borda: Tema.secundaria }
+            Chanfro { anchors.fill: parent; corte: 6; preenchimento: Tema.elevado; borda: Tema.lit(Tema.secundaria, 1) }
             Column {
                 id: colS
                 x: 4; y: 4; width: parent.width - 8
@@ -277,9 +277,9 @@ Item {
                         required property var modelData
                         required property int index
                         width: colS.width; height: 26
-                        Rectangle { anchors.fill: parent; color: sug.sel === index ? Tema.selecao : maS.containsMouse ? Tema.hover : "transparent" }
+                        Rectangle { anchors.fill: parent; radius: Tema.rounded(0, 6); color: sug.sel === index ? Tema.selecao : maS.containsMouse ? Tema.hover : "transparent" }
                         Icone { x: 6; width: 16; height: 16; anchors.verticalCenter: parent.verticalCenter; fonte: "image://icone/folder"; cor: Tema.destaque; colorir: 0.9 }
-                        Text { textFormat: Text.PlainText; x: 28; width: parent.width - 34; anchors.verticalCenter: parent.verticalCenter; text: modelData.texto; elide: Text.ElideLeft; font.family: Tema.fTexto; font.pixelSize: 13; color: Tema.texto }
+                        Text { textFormat: Text.PlainText; x: 28; width: parent.width - 34; anchors.verticalCenter: parent.verticalCenter; text: modelData.texto; elide: Text.ElideLeft; font: Tema.nome(13); color: Tema.texto }
                         MouseArea {
                             id: maS; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onPressed: (e) => e.accepted = true
@@ -304,7 +304,7 @@ Item {
         Chanfro {
             visible: buscaCaixa.expansion > 0
             anchors.fill: parent; corte: 5; preenchimento: Tema.alfa(Tema.entrada, 0.9)
-            borda: busca.activeFocus ? Tema.secundaria : b.aba && b.aba.modoBusca ? Tema.destaque : Tema.alfa(Tema.destaque, 0.3)
+            borda: busca.activeFocus ? Tema.secundaria : b.aba && b.aba.modoBusca ? Tema.destaque : Tema.lit(Tema.destaque, 0.3)
         }
         Item {
             visible: b.buscaAberta
@@ -317,7 +317,7 @@ Item {
                 Accessible.name: Ds.t(b.modoFiltro ? "at.filtro" : "at.busca")
                 x: 30; width: Math.max(0, filterButton.x - x - 4); height: parent.height
                 verticalAlignment: TextInput.AlignVCenter
-                font.family: Tema.fTexto; font.pixelSize: 13
+                font: Tema.nome(13)
                 color: Tema.texto; selectionColor: Tema.alfa(Tema.destaque, 0.5)
                 clip: true; selectByMouse: true
                 text: b.aba ? (b.aba.modoBusca ? b.aba.textoBusca : b.aba.filtro) : ""
@@ -436,10 +436,10 @@ Item {
                         Chanfro {
                             anchors.fill: parent; corte: vb.index === 0 ? 5 : 0
                             preenchimento: vb.ativa ? Tema.destaque : mv.containsMouse ? Tema.hover : Tema.alfa(Tema.painel, 0.7)
-                            borda: Tema.alfa(Tema.destaque, vb.ativa ? 1 : 0.4)
+                            borda: Tema.lit(Tema.destaque, vb.ativa ? 1 : 0.4)
                             Behavior on preenchimento { ColorAnimation { duration: Tema.rapido } }
                         }
-                        Text { textFormat: Text.PlainText; id: tv; anchors.centerIn: parent; text: Ds.t("visao." + vb.modelData); font.family: Tema.fRotulo; font.pixelSize: 12; font.weight: Font.Bold; font.letterSpacing: 1; color: vb.ativa ? Tema.escuro : Tema.texto }
+                        Text { textFormat: Text.PlainText; id: tv; anchors.centerIn: parent; text: Ds.t("visao." + vb.modelData); font: Tema.rotulo(12, { weight: Font.Bold, letterSpacing: 1 }); color: vb.ativa ? Tema.escuro : Tema.texto }
                         MouseArea { id: mv; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: b.aba.visao = vb.modelData }
                     }
                 }
@@ -449,9 +449,9 @@ Item {
                 readonly property bool ligado: !!Ds.janela && Ds.janela.agruparTiposDe(b.aba)
                 visible: !!b.aba && b.aba.visao === "pilhas"
                 width: ta.implicitWidth + 30; height: 26
-                Chanfro { anchors.fill: parent; corte: 5; preenchimento: agrupT.ligado ? Tema.secundaria : (mt.containsMouse ? Tema.hover : Tema.alfa(Tema.painel, 0.7)); borda: Tema.alfa(Tema.secundaria, agrupT.ligado || mt.containsMouse ? 1 : 0.45) }
+                Chanfro { anchors.fill: parent; corte: 5; preenchimento: agrupT.ligado ? Tema.secundaria : (mt.containsMouse ? Tema.hover : Tema.alfa(Tema.painel, 0.7)); borda: Tema.lit(Tema.secundaria, agrupT.ligado || mt.containsMouse ? 1 : 0.45) }
                 Rectangle { x: 8; anchors.verticalCenter: parent.verticalCenter; width: 7; height: 7; rotation: 45; color: agrupT.ligado ? Tema.escuro : "transparent"; border.color: agrupT.ligado ? Tema.escuro : Tema.secundaria }
-                Text { textFormat: Text.PlainText; id: ta; x: 22; anchors.verticalCenter: parent.verticalCenter; text: Ds.t("pilhas.agruparTipos"); font.family: Tema.fRotulo; font.pixelSize: 12; font.weight: Font.Bold; font.letterSpacing: 1; color: agrupT.ligado ? Tema.escuro : Tema.texto }
+                Text { textFormat: Text.PlainText; id: ta; x: 22; anchors.verticalCenter: parent.verticalCenter; text: Ds.t("pilhas.agruparTipos"); font: Tema.rotulo(12, { weight: Font.Bold, letterSpacing: 1 }); color: agrupT.ligado ? Tema.escuro : Tema.texto }
                 MouseArea { id: mt; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Ds.janela.alternarAgruparTipos() }
             }
             Row {

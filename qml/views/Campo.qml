@@ -19,7 +19,7 @@ Item {
         Accessible.name: c.dica
         x: 8; width: parent.width - 16
         anchors.verticalCenter: parent.verticalCenter
-        font.family: c.mono ? Tema.fMono : Tema.fTexto; font.pixelSize: 13
+        font: c.mono ? Tema.mono(13) : Tema.nome(13)
         color: Tema.texto; selectionColor: Tema.destaque; selectedTextColor: Tema.escuro
         selectByMouse: true; clip: true
         onAccepted: c.aceito()
@@ -30,6 +30,6 @@ Item {
         textFormat: Text.PlainText
         x: 8; anchors.verticalCenter: parent.verticalCenter
         visible: !ent.text && !ent.activeFocus
-        text: c.dica; font.family: Tema.fTexto; font.pixelSize: 12; color: Tema.texto3
+        text: c.dica; font: Tema.nome(12); color: Tema.texto3
     }
 }

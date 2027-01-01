@@ -61,7 +61,8 @@ Item {
                 anchors.fill: parent
                 color: Tema.alfa(t.cor, Math.max(0, 0.30 * (1 - c.q * 1.8)))
                 border.width: c.i === 0 ? 2 : 1
-                border.color: Tema.alfa(t.cor, 0.95 - 0.35 * (c.i / t.n))
+                radius: Tema.rounded(0, 8)
+                border.color: Tema.lit(t.cor, 0.95 - 0.35 * (c.i / t.n))
                 antialiasing: true
             }
             Repeater {
@@ -70,7 +71,7 @@ Item {
                     required property int index
                     x: 4 + c.width * 0.08; y: c.height * (0.18 + index * 0.1)
                     width: (c.width - 8) * (index === 3 ? 0.5 : 0.8); height: 1
-                    color: Tema.alfa(t.cor, Math.max(0, 0.5 * (1 - c.q * 2)))
+                    color: Tema.alfa(t.cor, Tema.light * Math.max(0, 0.5 * (1 - c.q * 2)))
                 }
             }
         }

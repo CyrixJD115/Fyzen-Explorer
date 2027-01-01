@@ -17,7 +17,10 @@ QtObject {
     }
 
     function t(k, a) {
-        let s = catalogo && catalogo[k] !== undefined ? catalogo[k] : (_own[k] !== undefined ? _own[k] : _en[k] !== undefined ? _en[k] : k)
+        let s = !Tema.caps && _calmo[k] !== undefined ? _calmo[k] : catalogo && catalogo[k] !== undefined ? catalogo[k]
+            : (_own[k] !== undefined ? _own[k] : _en[k] !== undefined ? _en[k] : k)
+        // Labels are capitals in the catalog, as on an instrument.
+        if (!Tema.caps && /[A-Z]{2}/.test(s) && !/[a-z]{2}/.test(s.replace(/\{\w+\}/g, ""))) s = Tema.dito(s)
         if (a) for (const n in a) s = s.split("{" + n + "}").join(a[n])
         return s
     }
@@ -53,16 +56,20 @@ QtObject {
     }
     // A name that is only partly known yet, for files being written on screen.
     function decifrar(texto, parte) {
-        if (parte >= 1 || !Tema.full || !Tema.hologram) return texto
+        if (parte >= 1 || !Tema.full || Tema.light < 0.4) return texto
         const passo = Math.floor(parte * 26), n = Math.floor(texto.length * passo / 26)
         let s = texto.slice(0, n)
         for (let i = n; i < texto.length; i++) s += texto[i] === " " ? " " : "0123456789ABCDEF"[(i * 7 + passo * 11 + texto.charCodeAt(i)) % 16]
         return s
     }
 
+    // How many are inside: short on an instrument, and in words otherwise.
+    function dentro(n, mais) { return n < 0 ? "…" : (mais || n >= 999 ? "999+" : n) + (Tema.caps ? " it." : n === 1 ? " item" : " items") }
     function linhasDe(d) {
         if (!d || !d.linhas) return []
-        const rt = t("det.tipo")
+        // The number that a file has here says something only where there are more of them.
+        if (Tema.place < 38) d = Object.assign({}, d, { linhas: d.linhas.filter(l => l.rotulo !== "FILE_ID") })
+        const rt = catalogo["det.tipo"]
         return d.linhas.map(l => l.rotulo === rt && d.mime !== undefined ? { rotulo: l.rotulo, valor: tipoDe(d) } : l)
     }
 
@@ -120,6 +127,13 @@ QtObject {
         return l
     }
 
+    // Words for what is only a sign on an instrument.
+    readonly property var _calmo: ({
+        "log.titulo": "Details", "log.vazio": "Nothing selected", "log.carregando": "Reading folder…",
+        "rod.sel": "{n} selected", "rod.livre": "{v} free", "rod.semOp": "", "rod.atalhos": "Shortcuts",
+        "col.permissoes": "Access", "filtro.titulo": "Filters",
+        "dicas.lista": "Space previews · Ctrl+F searches · F3 splits", "dicas.sel": "Del moves to the trash · F2 renames · Alt+Enter shows properties"
+    })
     // What is called or done differently on this system.
     readonly property var _own: mac ? {
         "admin.senha": "Your password is asked for by macOS, not by Fyzen.",

@@ -287,7 +287,7 @@ Item {
     NumberAnimation { id: anda; target: v; property: "onda"; from: 0; to: 1; duration: Tema.d(1300); easing.type: Easing.OutQuad }
     Connections {
         target: v.aba
-        function onMudou(chegaram) { if (chegaram.length && mov.cheio && Tema.hologram) anda.restart() }
+        function onMudou(chegaram) { if (chegaram.length && mov.cheio && Tema.light > 0) anda.restart() }
     }
 
     AlvoSoltar { etiquetaNoTopo: true; anchors.fill: parent; destino: v.aba && !v.aba.ehLixeira && !v.aba.ehRecentes && !v.aba.modoBusca ? v.aba.caminho : "" }
@@ -310,19 +310,20 @@ Item {
         width: Math.min(v.width - 16, textoF.implicitWidth + 20); height: 24
         x: !t ? 0 : Math.max(8, Math.min(v.width - width - 14, t.x - width / 2))
         y: !t ? 0 : Math.max(4, t.y - (t.h + 74 * v.um) * t.scale - height)
-        Chanfro { anchors.fill: parent; corte: 6; preenchimento: Tema.alfa(Tema.fundo, 0.94); borda: fala.t ? fala.t.cor : Tema.destaque }
+        Chanfro { anchors.fill: parent; corte: 6; preenchimento: Tema.alfa(Tema.fundo, 0.94); borda: Tema.lit(fala.t ? fala.t.cor : Tema.destaque, 1) }
         Text {
             id: textoF
             textFormat: Text.PlainText
             anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
             verticalAlignment: Text.AlignVCenter; elide: Text.ElideMiddle
             text: !fala.t ? "" : (fala.t.it.nome || "") + "   " + fala.t.medida
-            font.family: Tema.fTexto; font.pixelSize: 12
+            font: Tema.nome(12)
             color: Tema.texto
         }
     }
 
-    readonly property bool desenha: Tema.efeitos && Tema.hologram
+    readonly property bool desenha: Tema.efeitos && Tema.desktop
+    readonly property color corpo: Tema.mistura(Tema.fundo, Tema.linha, 0.45)
     ShaderEffect {
         anchors.fill: parent
         visible: v.desenha
@@ -336,15 +337,17 @@ Item {
         property real block: v.lote
         property real travel: v.viagem
         property real side: v.lado
-        property real wave: anda.running ? v.onda : v.arrival < 1 ? v.arrival : 0
+        property real wave: anda.running ? v.onda : v.arrival < 1 && Tema.light > 0 ? v.arrival : 0
         property real depth: v.alcance
+        property real amount: Tema.light
+        property color steel: Tema.linha
         fragmentShader: "qrc:/assets/shaders/corredor.frag.qsb"
     }
-    // A plain floor for Hologram off and for drawing without a GPU.
+    // A plain floor for drawing without a GPU.
     Item {
         anchors.fill: parent
         visible: !v.desenha
-        Rectangle { y: v.horizonte; width: parent.width; height: 1; color: Tema.alfa(Tema.destaque, 0.45) }
+        Rectangle { y: v.horizonte; width: parent.width; height: 1; color: Tema.lit(Tema.destaque, 0.45) }
         Repeater {
             model: v.desenha ? 0 : v.alcance
             Rectangle {
@@ -352,7 +355,7 @@ Item {
                 readonly property real d: index + 0.7 - (v.viagem - Math.floor(v.viagem))
                 y: v.horizonte + v.olho * v.perto / (v.perto + d * v.rua)
                 width: v.width; height: 1
-                color: Tema.alfa(Tema.destaque, 0.22 * Math.exp(-d / 5))
+                color: Tema.lit(Tema.destaque, 0.22 * Math.exp(-d / 5))
             }
         }
     }
@@ -378,9 +381,9 @@ Item {
                 Text {
                     id: nomeP
                     textFormat: Text.PlainText
-                    text: (placa.modelData.texto || "").toUpperCase() + "  //  " + placa.modelData.n
-                    font.family: Tema.fRotulo; font.pixelSize: 38 * v.zm; font.weight: Font.DemiBold; font.letterSpacing: 5
-                    color: Tema.secundaria
+                    text: Tema.caps ? (placa.modelData.texto || "").toUpperCase() + "  //  " + placa.modelData.n : (placa.modelData.texto || "") + "   " + placa.modelData.n
+                    font: Tema.rotulo(38 * v.zm, { weight: Font.DemiBold, letterSpacing: 5 })
+                    color: Tema.sign(Tema.secundaria)
                     transform: Matrix4x4 {
                         readonly property real k: 1 / placa.z0
                         readonly property real tall: 2.4
@@ -453,7 +456,7 @@ Item {
         readonly property bool editando: !fantasma && caminho !== "" && Ds.janela.renomeando === caminho
         readonly property color cor: ehPasta ? Tema.destaque : Tema.secundaria
         readonly property bool aceso: sel || alvo.sobre
-        readonly property string medida: ehPasta ? ((it.filhos ?? -1) < 0 ? "…" : (it.filhosLimite ? "999+" : it.filhos) + " it.") : it.tamanhoTexto || ""
+        readonly property string medida: ehPasta ? Ds.dentro(it.filhos ?? -1, it.filhosLimite) : it.tamanhoTexto || ""
         readonly property bool diz: visible && (apontado || atual && d > 0.35)
         onDizChanged: if (diz) v.falante = t; else if (v.falante === t) v.falante = null
         Component.onDestruction: if (v.falante === t) v.falante = null
@@ -569,6 +572,7 @@ Item {
             color: Tema.alfa(t.cor, t.sel ? 0.30 : 0.10)
             border.color: t.atual ? Tema.secundaria : Tema.alfa(t.cor, 0.9)
             border.width: t.atual ? 3 : 1
+            radius: Tema.rounded(0, 14)
             antialiasing: true
             transform: Matrix4x4 {
                 readonly property real m: v.largo * 0.17
@@ -612,10 +616,10 @@ Item {
                 // The roof. Its light is what one sees of far racks.
                 Rectangle {
                     width: v.largo; height: v.fundo
-                    color: Tema.mistura(Tema.fundo, t.cor, t.sel ? 0.85 : t.ehPasta ? 0.42 : 0.26)
-                    border.color: t.cor; border.width: 2
+                    color: Tema.mistura(Tema.mistura(v.corpo, Tema.fundo, Tema.light), t.cor, t.sel ? 0.85 : (t.ehPasta ? 0.42 : 0.26) * (0.45 + 0.55 * Tema.light))
+                    border.color: t.sel || t.apontado ? t.cor : Tema.lit(t.cor, 1); border.width: 1 + Tema.light
                     antialiasing: true
-                    Rectangle { anchors.fill: parent; anchors.margins: v.largo * 0.16; color: "transparent"; border.color: Tema.alfa(t.sel ? Tema.escuro : t.cor, 0.55); antialiasing: true }
+                    Rectangle { visible: opacity > 0; opacity: Tema.light; anchors.fill: parent; anchors.margins: v.largo * 0.16; color: "transparent"; border.color: Tema.alfa(t.sel ? Tema.escuro : t.cor, 0.55); antialiasing: true }
                     transform: Matrix4x4 {
                         matrix: Qt.matrix4x4(1, -t.xw / t.dist, 0, -v.largo / 2,
                                              0, -v.olho / t.dist, 0, -t.h,
@@ -651,7 +655,8 @@ Item {
                     readonly property real meio: t.h + v.fundo * 0.42 * (v.olho - t.h) / (t.dist + v.fundo * 0.42)
                     width: v.largo * 0.5; height: 34 * v.um
                     x: -width / 2 - t.xw * v.fundo * 0.42 / t.dist; y: -meio - height
-                    opacity: t.sel || t.apontado ? 0.75 : 0.35
+                    visible: opacity > 0
+                    opacity: (t.sel || t.apontado ? 0.75 : 0.35) * Tema.light
                     gradient: Gradient {
                         GradientStop { position: 0; color: "transparent" }
                         GradientStop { position: 1; color: Tema.alfa(t.cor, 0.75) }
@@ -704,8 +709,8 @@ Item {
                 x: -width / 2; width: rotulo.vao
                 horizontalAlignment: Text.AlignHCenter; elide: Text.ElideMiddle; maximumLineCount: 1
                 text: Ds.decifrar(t.it.nome || "", t.parte)
-                font.family: Tema.fTexto; font.pixelSize: 13; font.weight: t.sel ? Font.DemiBold : Font.Normal
-                style: Text.Outline; styleColor: Tema.fundo
+                font: Tema.nome(13, { weight: t.sel ? Font.DemiBold : Font.Normal })
+                style: Tema.fTexto === Tema.sans ? Text.Raised : Text.Outline; styleColor: Tema.fundo
                 color: t.sel ? Tema.destaque : t.it.oculto ? Tema.texto3 : Tema.texto
             }
             Text {
@@ -714,8 +719,8 @@ Item {
                 x: -width / 2; y: nome.height; width: rotulo.vao
                 horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
                 text: t.medida
-                font.family: Tema.fMono; font.pixelSize: 10
-                style: Text.Outline; styleColor: Tema.fundo
+                font: Tema.numero(10)
+                style: Tema.fTexto === Tema.sans ? Text.Raised : Text.Outline; styleColor: Tema.fundo
                 color: Tema.texto2
             }
         }
@@ -851,7 +856,7 @@ Item {
             visible: font.pixelSize * g.rack.scale > 6.4
             textFormat: Text.PlainText
             text: !g.it ? "" : g.it.mais ? Ds.t("dica.maisItens", { n: g.it.mais }) : g.it.nome || ""
-            font.family: Tema.fTexto; font.pixelSize: Math.max(1, Math.min(g.escolhida ? 13 : 11, parent.height - 2)); font.weight: g.escolhida ? Font.DemiBold : Font.Normal
+            font: Tema.nome(Math.max(1, Math.min(g.escolhida ? 13 : 11, parent.height - 2)), { weight: g.escolhida ? Font.DemiBold : Font.Normal })
             verticalAlignment: Text.AlignVCenter; elide: Text.ElideMiddle
             color: g.escolhida || g.rack.sel ? Tema.escuro : Tema.texto
         }
@@ -889,13 +894,16 @@ Item {
             property real ring: w.anel < 1 ? w.anel : 0
             property real front: w.rack.puxa
             property real shade: w.lado ? 0.55 : 1
+            property real amount: Tema.light
+            property color inside: v.corpo
+            property color steel: Tema.linha
             fragmentShader: "qrc:/assets/shaders/rack.frag.qsb"
         }
         Rectangle {
             anchors.fill: parent
             visible: !v.desenha
-            color: Tema.mistura(Tema.fundo, w.rack.cor, (w.rack.aceso ? 0.7 : w.luz > 0 ? 0.32 : 0.18) * (w.lado ? 0.6 : 1))
-            border.color: Tema.alfa(w.rack.cor, w.lado ? 0.6 : 1)
+            color: Tema.mistura(Tema.mistura(v.corpo, Tema.fundo, Math.max(w.lado ? 0.4 : 0, Tema.light)), w.rack.cor, (w.rack.aceso ? 0.7 : w.luz > 0 ? 0.32 : 0.18) * (w.lado ? 0.6 : 1) * (0.4 + 0.6 * Math.max(Tema.light, w.rack.aceso ? 1 : 0)))
+            border.color: w.rack.aceso ? Tema.alfa(w.rack.cor, w.lado ? 0.6 : 1) : Tema.lit(w.rack.cor, w.lado ? 0.6 : 1)
             antialiasing: true
             Repeater {
                 model: v.desenha || w.lado || w.oculta ? 0 : w.rack.ehPasta ? w.rack.gavetas : Math.min(w.rack.linhas, w.rack.lidas)
@@ -952,7 +960,7 @@ Item {
             x: dica.aDireita ? -20 : dica.width; y: Math.max(1, Math.min(dica.height - 1, dica.alvoY - dica.y)); width: 20; height: 1
             color: Tema.secundaria
         }
-        Chanfro { anchors.fill: parent; corte: 7; preenchimento: Tema.alfa(Tema.fundo, 0.95); borda: Tema.secundaria }
+        Chanfro { anchors.fill: parent; corte: 7; preenchimento: Tema.alfa(Tema.fundo, 0.95); borda: Tema.lit(Tema.secundaria, 1) }
         Icone {
             x: 9; width: 22; height: 22; anchors.verticalCenter: parent.verticalCenter
             visible: !!dica._u && !dica._u.mais
@@ -972,7 +980,7 @@ Item {
                 width: Math.min(implicitWidth, v.width * 0.6 - 50)
                 textFormat: Text.PlainText; elide: Text.ElideMiddle
                 text: !dica._u ? "" : dica._u.mais ? Ds.t("dica.maisItens", { n: dica._u.mais }) : dica._u.nome || ""
-                font.family: Tema.fTexto; font.pixelSize: 13; color: Tema.texto
+                font: Tema.nome(13); color: Tema.texto
             }
             Repeater {
                 model: dica._c ? 3 : 0
@@ -981,14 +989,14 @@ Item {
                     readonly property int de: dica._c ? dica._c.c * 4 : 0
                     textFormat: Text.PlainText
                     text: index === 0 ? dica.letras(0, de) : index === 1 ? dica.letras(de, de + 4) : dica.letras(de + 4, 32)
-                    font.family: Tema.fMono; font.pixelSize: 12; font.bold: index === 1
+                    font: Tema.mono(12, { bold: index === 1 })
                     color: index === 1 ? Tema.destaque : Tema.texto2
                 }
             }
         }
         Codigo {
             id: l2
-            x: 38; y: 25; tamanho: 9; color: Tema.secundaria
+            x: 38; y: 25; tamanho: 9; color: Tema.sign(Tema.secundaria)
             text: {
                 const u = dica._u, c = dica._c
                 if (u) return u.mais ? Ds.t("dica.abreMae")

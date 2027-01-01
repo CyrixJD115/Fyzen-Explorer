@@ -23,7 +23,7 @@ FFmpeg (LGPL-2.1-or-later, see LGPL-2.1.txt)
   Unchanged, as it comes with Qt. Source: https://ffmpeg.org and
   https://download.qt.io/official_releases/qt/
 libvterm (MIT, see libvterm.txt), inside the program
-Orbitron and Rajdhani (SIL Open Font License 1.1, see OFL-*.txt), inside the program
+Orbitron, Rajdhani and Space Grotesk (SIL Open Font License 1.1, see OFL-*.txt), inside the program
 Libraries in Rust (see rust.txt), inside the program
 {more}"""
 

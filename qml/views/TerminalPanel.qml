@@ -78,7 +78,7 @@ Item {
     }
     Rectangle {
         anchors { top: parent.top; left: parent.left; right: parent.right; margins: 1 }
-        height: 35
+        height: 35; topLeftRadius: Tema.rounded(0, 9); topRightRadius: topLeftRadius
         color: Tema.painel
     }
     MouseArea {
@@ -132,10 +132,10 @@ Item {
         Text {
             id: caption
             anchors.centerIn: parent
-            text: action.label
+            text: Tema.dito(action.label)
             textFormat: Text.PlainText
             color: hit.containsMouse ? Tema.destaque : action.tint
-            font { family: Tema.fMono; pixelSize: action.label.length === 1 ? 15 : 11; bold: true }
+            font: Tema.numero(action.label.length === 1 ? 15 : 11, { weight: Tema.fNumero === Tema.sans ? Font.Medium : Font.Bold })
         }
         MouseArea {
             id: hit
@@ -178,7 +178,7 @@ Item {
             height: 24
             text: (panel.current + 1) + "/" + panel.sessions.length
             verticalAlignment: Text.AlignVCenter
-            font { family: Tema.fMono; pixelSize: 11 }
+            font: Tema.numero(11)
             color: Tema.secundaria
         }
         Action {
@@ -194,7 +194,7 @@ Item {
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideMiddle
         textFormat: Text.PlainText
-        font { family: Tema.fMono; pixelSize: 12 }
+        font: Tema.numero(12)
         color: confirmClose.running || (panel.terminal && panel.terminal.status) ? Tema.alerta : Tema.texto2
         text: confirmClose.running ? "End shell and all its jobs?" : panel.terminal
             ? panel.terminal.status || panel.terminal.directory : ""

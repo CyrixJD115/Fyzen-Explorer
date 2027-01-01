@@ -16,7 +16,7 @@ Item {
     readonly property bool original: !!assigned || (folder ? arquivos.profile.folderStyle : arquivos.profile.fileStyle) === "native"
     readonly property real tint: original ? 0 : colorir
     // Manual assignments, original-colour mode and artwork previews bypass the shader.
-    readonly property bool projected: Tema.hologram && Tema.efeitos && tint > 0 && img.status === Image.Ready
+    readonly property bool projected: Tema.desktop && Tema.efeitos && tint > 0 && img.status === Image.Ready
     readonly property string resolved: {
         if (Ds.absoluto(assigned)) return Native.iconFile(assigned) || fonte
         // What stands in until the icon was read, or if there is none.
@@ -80,6 +80,7 @@ Item {
             property real line: Tema.frame.line
             property real glow: Tema.frame.glow * (Tema.subtle ? 0.6 : 1)
             property real grid: Tema.frame.grid && !Tema.subtle ? 1 : 0
+            property real amount: Tema.light
             property real rim: Tema.frame.heavy ? 1.35 : 1
             property real lit: Math.min(1, i.brilho * 3)
             fragmentShader: "qrc:/assets/shaders/icon.frag.qsb"

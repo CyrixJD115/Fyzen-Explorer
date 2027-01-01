@@ -49,9 +49,11 @@ Item {
         onTriggered: b.cabeca = (b.cabeca + 1) % (b.n + 4)
     }
 
+    Trilho { width: parent.width; height: 6; anchors.verticalCenter: parent.verticalCenter; valor: b.feito ? 1 : b.valor; indeterminado: b.indeterminado; cor: b.cor }
     Row {
         spacing: b.vao
-        opacity: b.feito ? 0.35 + 0.65 * b.flash : 1
+        opacity: (b.feito ? 0.35 + 0.65 * b.flash : 1) * Tema.marks
+        visible: opacity > 0
         Repeater {
             model: b.n
             Rectangle {
@@ -67,10 +69,10 @@ Item {
     }
     Text {
         textFormat: Text.PlainText
-        visible: b.feito
+        visible: b.feito && Tema.marks > 0.5
         anchors.centerIn: parent
         text: "DONE"
-        font.family: Tema.fMono; font.pixelSize: 9; font.bold: true; font.letterSpacing: 2
+        font: Tema.numero(9, { bold: true, letterSpacing: 2 })
         color: Tema.escuro
         Rectangle { z: -1; anchors.fill: parent; anchors.margins: -2; anchors.leftMargin: -5; anchors.rightMargin: -5; color: b.cor }
     }

@@ -22,7 +22,7 @@ Modal {
         width: parent.width; spacing: 2
         Repeater {
             model: (mc.ficha.nomes || []).slice(0, 8)
-            Text { textFormat: Text.PlainText; required property string modelData; text: "> " + modelData; width: parent.width; elide: Text.ElideMiddle; font.family: Tema.fTexto; font.pixelSize: 12; color: Tema.texto2 }
+            Text { textFormat: Text.PlainText; required property string modelData; text: "> " + modelData; width: parent.width; elide: Text.ElideMiddle; font: Tema.nome(12); color: Tema.texto2 }
         }
         Codigo { visible: (mc.ficha.quantidade || 0) > 8; text: "+" + ((mc.ficha.quantidade || 0) - 8); tamanho: 10 }
     }

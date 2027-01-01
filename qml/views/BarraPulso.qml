@@ -22,7 +22,10 @@ Item {
         NumberAnimation { target: b; property: "brilho"; from: 0; to: 1; duration: Tema.d(90) }
         NumberAnimation { target: b; property: "brilho"; to: 0; duration: Tema.d(380); easing.type: Easing.OutQuad }
     }
+    Trilho { width: parent.width; height: Math.max(4, b.height - 2); anchors.verticalCenter: parent.verticalCenter; valor: b.mostrado; cor: b.mostrado >= b.limiarAlerta ? Tema.alerta : b.cor }
     Row {
+        opacity: Tema.marks
+        visible: opacity > 0
         spacing: b.vao
         Repeater {
             model: b.n

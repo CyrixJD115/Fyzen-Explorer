@@ -16,14 +16,14 @@ Item {
     Chanfro {
         anchors.fill: parent; corte: 5
         preenchimento: ch.ativo ? ch.cor : (hv.hovered ? Tema.alfa(ch.cor, 0.15) : Tema.alfa(ch.cor, 0.05))
-        borda: Tema.alfa(ch.cor, ch.ativo || hv.hovered ? 1 : 0.5)
+        borda: Tema.lit(ch.cor, ch.ativo || hv.hovered ? 1 : 0.5)
         Behavior on preenchimento { ColorAnimation { duration: Tema.rapido } }
     }
     Text {
         textFormat: Text.PlainText
         id: tx
         x: 10; anchors.verticalCenter: parent.verticalCenter
-        text: ch.texto; font.family: Tema.fMono; font.pixelSize: 11; font.letterSpacing: 0.5
+        text: ch.texto; font: Tema.numero(11, { letterSpacing: 0.5 })
         color: ch.ativo ? Tema.escuro : Tema.texto
     }
     Text {

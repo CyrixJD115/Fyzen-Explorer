@@ -48,10 +48,10 @@ Modal {
         Item {
             id: dados
             width: 330; height: parent.height
-            Chanfro { anchors.fill: parent; corte: 8; preenchimento: Tema.alfa(Tema.fundo, 0.5); borda: Tema.alfa(Tema.destaque, 0.4) }
-            Codigo { x: 12; y: 10; text: "BD_" + (mp.det.codigo || "").slice(2) + "A_000000000121"; tamanho: 9; color: Tema.destaque }
+            Chanfro { anchors.fill: parent; corte: 8; preenchimento: Tema.alfa(Tema.fundo, 0.5); borda: Tema.lit(Tema.destaque, 0.4) }
+            Codigo { visible: Tema.codes; x: 12; y: 10; text: "BD_" + (mp.det.codigo || "").slice(2) + "A_000000000121"; tamanho: 9; color: Tema.destaque }
             Column {
-                x: 12; y: 32; width: parent.width - 24
+                x: 12; y: Tema.codes ? 32 : 12; width: parent.width - 24
                 spacing: 5
                 Repeater {
                     model: Ds.linhasDe(mp.det)
@@ -59,20 +59,20 @@ Modal {
                         required property var modelData
                         required property int index
                         width: parent.width; height: Math.max(vt.implicitHeight, 16)
-                        Text { textFormat: Text.PlainText; width: 112; text: modelData.rotulo; font.family: Tema.fMono; font.pixelSize: 10; color: Tema.texto3; elide: Text.ElideRight }
-                        Text { textFormat: Text.PlainText; id: vt; x: 116; width: parent.width - 116; text: modelData.valor; wrapMode: Text.WrapAnywhere; font.family: Tema.fTexto; font.pixelSize: 12; color: Tema.texto }
+                        Text { textFormat: Text.PlainText; width: 112; text: Tema.dito(modelData.rotulo); font: Tema.numero(10); color: Tema.texto3; elide: Text.ElideRight }
+                        Text { textFormat: Text.PlainText; id: vt; x: 116; width: parent.width - 116; text: modelData.valor; wrapMode: Text.WrapAnywhere; font: Tema.nome(12); color: Tema.texto }
                     }
                 }
             }
-            Rectangle { anchors.bottom: parent.bottom; anchors.bottomMargin: 26; x: 12; width: parent.width - 24; height: 2; color: Tema.destaque }
-            Codigo { anchors.bottom: parent.bottom; anchors.bottomMargin: 8; x: 12; text: "SYS.CLASS OFFICERS ARE ALLOWED TO MANIPULATE // " + (mp.previewNames[mp.pv.tipo] || ""); tamanho: 8 }
+            Rectangle { anchors.bottom: parent.bottom; anchors.bottomMargin: 26; x: 12; width: parent.width - 24; height: 2; color: Tema.destaque; visible: Tema.codes }
+            Codigo { visible: Tema.codes; anchors.bottom: parent.bottom; anchors.bottomMargin: 8; x: 12; text: "SYS.CLASS OFFICERS ARE ALLOWED TO MANIPULATE // " + (mp.previewNames[mp.pv.tipo] || ""); tamanho: 8 }
         }
 
         Item {
             id: area
             width: parent.width - dados.width - 20; height: parent.height
             clip: true
-            Chanfro { anchors.fill: parent; corte: 8; preenchimento: Tema.alfa(Tema.fundo, 0.7); borda: Tema.alfa(Tema.destaque, 0.4) }
+            Chanfro { anchors.fill: parent; corte: 8; preenchimento: Tema.alfa(Tema.fundo, 0.7); borda: Tema.lit(Tema.destaque, 0.4) }
 
             Flickable {
                 id: fi
@@ -119,15 +119,15 @@ Modal {
                     required property int index
                     required property string modelData
                     spacing: 10
-                    Text { textFormat: Text.PlainText; width: 40; horizontalAlignment: Text.AlignRight; text: index + 1; font.family: Tema.fMono; font.pixelSize: 11; color: Tema.texto3 }
+                    Text { textFormat: Text.PlainText; width: 40; horizontalAlignment: Text.AlignRight; text: index + 1; font: Tema.numero(11); color: Tema.texto3 }
                     Text {
                         textFormat: Text.PlainText
                         text: modelData.length ? modelData : " "
-                        font.family: Tema.fMono; font.pixelSize: 12
+                        font: Tema.mono(12)
                         color: mp.pv.linguagem && /^\s*(#|\/\/)/.test(modelData) ? Tema.texto3 : Tema.texto
                     }
                 }
-                footer: Text { textFormat: Text.PlainText; visible: !!mp.pv.truncado; text: Ds.t("prev.truncado"); font.family: Tema.fMono; font.pixelSize: 11; color: Tema.alerta }
+                footer: Text { textFormat: Text.PlainText; visible: !!mp.pv.truncado; text: Ds.t("prev.truncado"); font: Tema.numero(11); color: Tema.alerta }
             }
 
             Loader {
@@ -162,18 +162,18 @@ Modal {
                         Row {
                             required property var modelData
                             spacing: 3
-                            Text { textFormat: Text.PlainText; width: 70; text: modelData.offset; font.family: Tema.fMono; font.pixelSize: 10; color: Tema.texto3; anchors.verticalCenter: parent.verticalCenter }
+                            Text { textFormat: Text.PlainText; width: 70; text: modelData.offset; font: Tema.mono(10); color: Tema.texto3; anchors.verticalCenter: parent.verticalCenter }
                             Repeater {
                                 model: modelData.bytes
                                 Item {
                                     required property int modelData
                                     width: 26; height: 20
-                                    Chanfro { anchors.fill: parent; corte: 4; preenchimento: Tema.alfa(Tema.destaque, modelData === 0 ? 0.04 : 0.1); borda: Tema.alfa(Tema.destaque, 0.35) }
+                                    Chanfro { anchors.fill: parent; corte: 4; preenchimento: Tema.alfa(Tema.destaque, modelData === 0 ? 0.04 : 0.1); borda: Tema.lit(Tema.destaque, 0.35) }
                                     Rectangle { visible: modelData === 0; anchors.centerIn: parent; width: 6; height: 6; rotation: 45; color: "transparent"; border.color: Tema.destaque }
-                                    Text { textFormat: Text.PlainText; visible: modelData !== 0; anchors.centerIn: parent; text: modelData.toString(16).toUpperCase().padStart(2, "0"); font.family: Tema.fMono; font.pixelSize: 10; color: Tema.texto }
+                                    Text { textFormat: Text.PlainText; visible: modelData !== 0; anchors.centerIn: parent; text: modelData.toString(16).toUpperCase().padStart(2, "0"); font: Tema.mono(10); color: Tema.texto }
                                 }
                             }
-                            Text { textFormat: Text.PlainText; text: modelData.ascii; font.family: Tema.fMono; font.pixelSize: 11; color: Tema.texto2; anchors.verticalCenter: parent.verticalCenter }
+                            Text { textFormat: Text.PlainText; text: modelData.ascii; font: Tema.mono(11); color: Tema.texto2; anchors.verticalCenter: parent.verticalCenter }
                         }
                     }
                 }
@@ -208,7 +208,7 @@ Modal {
                 textFormat: Text.PlainText
                 visible: ["imagem", "texto", "codigo", "video", "audio", "pdf", "hex", "pasta"].indexOf(mp.pv.tipo) < 0
                 anchors.centerIn: parent
-                text: Ds.t("prev.semPrevia"); font.family: Tema.fTexto; font.pixelSize: 14; color: Tema.texto3
+                text: Ds.t("prev.semPrevia"); font: Tema.nome(14); color: Tema.texto3
             }
         }
     }

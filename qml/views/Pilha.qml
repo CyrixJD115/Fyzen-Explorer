@@ -86,16 +86,24 @@ Item {
     property real onda: acesa ? n : 0
     property bool quieta: false
     function assentar() {
-        montaSeq.stop(); dissolve.stop(); acende.stop(); opacity = 1; monta = 1
+        montaSeq.stop(); dissolve.stop(); acende.stop(); calma.stop(); opacity = 1; monta = 1
         pisca = acesa ? 1 : 0; onda = acesa ? n : 0
         feixeCaixa.active = false
     }
     onAcesaChanged: {
         acende.stop()
+        calma.stop()
         if (!acesa || Tema.reduzir || Tema.subtle || quieta || parada) { pisca = acesa ? 1 : 0; onda = acesa ? n : 0; return }
         onda = 0
+        if (Tema.light < 0.4) { calma.restart(); return }
         acende.restart()
         if (completo && !vazia) { if (feixeCaixa.item) feixeCaixa.item.passar(); else feixeCaixa.active = true }
+    }
+    // The same without the flicker of a lamp.
+    ParallelAnimation {
+        id: calma
+        NumberAnimation { target: p; property: "pisca"; to: 1; duration: Tema.rapido; easing.type: Easing.OutCubic }
+        NumberAnimation { target: p; property: "onda"; to: p.n; duration: Tema.padrao; easing.type: Easing.OutCubic }
     }
     SequentialAnimation {
         id: acende
@@ -136,16 +144,19 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 visible: !p.vazia
-                color: Tema.alfa(p.cor, cam.fill)
-                border.width: cam.raiz ? 2 : 1
-                border.color: Tema.alfa(cam.dest && p.painelFoco === cam.i || p.foco && cam.i === 0 && p.destacado < 0 ? Tema.secundaria
-                                        : p.preenche < 1 ? Tema.mistura(Tema.secundaria, p.cor, p.preenche) : p.cor,
-                                        cam.raiz ? Math.max(cam.traco, 0.95) : cam.traco)
+                radius: Tema.rounded(0, 5) * p.escala
+                // With less light at the edges the cards themselves are more solid.
+                color: Tema.alfa(p.cor, Math.min(1, cam.fill + (1 - Math.min(1, Tema.wire)) * p.preenche * (0.30 - 0.20 * cam.prof)))
+                border.width: cam.raiz ? 1 + Math.min(1, Tema.wire) : 1
+                readonly property bool focado: cam.dest && p.painelFoco === cam.i || p.foco && cam.i === 0 && p.destacado < 0
+                readonly property real forca: cam.raiz ? Math.max(cam.traco, 0.95) : cam.traco
+                border.color: focado ? Tema.alfa(Tema.secundaria, forca) : p.hover || p.acesa || p.alvoSoltar
+                    ? Tema.alfa(p.cor, forca) : Tema.lit(p.preenche < 1 ? Tema.mistura(Tema.secundaria, p.cor, p.preenche) : p.cor, forca)
                 antialiasing: true
             }
             Rectangle {
                 visible: cam.raiz || (Tema.desktop && cam.i === 0)
-                x: 0; y: -4; width: parent.width * 0.45; height: 5
+                x: Tema.rounded(0, 2); y: -4 + Tema.rounded(0, 1); width: parent.width * 0.45; height: 5; radius: Tema.rounded(0, 2)
                 color: Tema.alfa(p.cor, 0.55 + 0.45 * cam.luz)
                 antialiasing: true
             }
@@ -153,8 +164,9 @@ Item {
                 visible: (!p.vazia && !p.soArquivos) || (Tema.desktop && p.vazia)
                 x: 3; y: 3; width: parent.width - 6; height: Math.max(5, parent.height * 0.12)
                 color: cam.i === 0 && cam.luz > 0.5 && !cam.dest ? Tema.alfa(Tema.escuro, 0.45) : Tema.alfa(p.cor, (cam.raiz ? 0.35 : 0.10) + 0.45 * cam.luz)
+                radius: Tema.rounded(0, 3)
                 border.width: 1
-                border.color: Tema.alfa(p.cor, 0.35 + 0.5 * cam.luz - 0.2 * cam.prof)
+                border.color: Tema.alfa(p.cor, (0.35 + 0.5 * cam.luz - 0.2 * cam.prof) * Math.min(1, Tema.wire))
                 antialiasing: true
             }
             Repeater {
@@ -171,14 +183,22 @@ Item {
                 visible: p.mais > 0 && cam.i === p.n - 1
                 x: p.lw - width - 2; y: p.lh * 0.45
                 text: "+" + p.mais
-                font.family: Tema.fMono; font.pixelSize: 9; font.bold: true
+                font: Tema.numero(9, { bold: true })
                 color: cam.luz > 0.5 ? Tema.escuro : Tema.alfa(p.cor, 0.95)
             }
+            Rectangle {
+                visible: p.vazia && radius > 0
+                anchors.fill: parent
+                radius: Tema.rounded(0, 5) * p.escala
+                color: Tema.alfa(p.cor, p.alvoSoltar ? 0.35 : 0.12 + 0.25 * cam.luz)
+                border.color: p.foco || p.hover || p.acesa || p.alvoSoltar ? p.foco ? Tema.secundaria : p.cor : Tema.lit(p.cor, 0.85)
+                antialiasing: true
+            }
             Shape {
-                visible: p.vazia
+                visible: p.vazia && Tema.rounded(0, 5) <= 0
                 anchors.fill: parent
                 ShapePath {
-                    strokeColor: Tema.alfa(p.foco ? Tema.secundaria : p.cor, p.hover || p.acesa || p.alvoSoltar ? 1 : (Tema.desktop ? 0.85 : 0.55))
+                    strokeColor: p.foco || p.hover || p.acesa || p.alvoSoltar ? Tema.alfa(p.foco ? Tema.secundaria : p.cor, p.hover || p.acesa || p.alvoSoltar ? 1 : (Tema.desktop ? 0.85 : 0.55)) : Tema.lit(p.cor, Tema.desktop ? 0.85 : 0.55)
                     strokeWidth: 1
                     strokeStyle: Tema.desktop ? ShapePath.SolidLine : ShapePath.DashLine
                     dashPattern: [3, 3]
@@ -196,11 +216,12 @@ Item {
     Loader {
         active: p.completo && p.monta > 0.12 && p.monta < 0.98
         anchors.fill: parent
+        opacity: Tema.light
         sourceComponent: Item {
         readonly property real a: Math.sin(Math.PI * Math.max(0, Math.min(1, (p.monta - 0.12) / 0.86))) * 0.55
         Repeater {
             model: 4
-            Rectangle { required property int index; x: 0; y: (index + 1) * p.implicitHeight / 5; width: p.width; height: 1; color: Tema.alfa(Tema.secundaria, parent.a * 0.6) }
+            Rectangle { required property int index; x: 0; y: (index + 1) * p.implicitHeight / 5; width: p.width; height: 1; color: Tema.lit(Tema.secundaria, parent.a * 0.6) }
         }
         Repeater {
             model: 3

@@ -7,6 +7,7 @@ Modal {
     id: palette
     titulo: "Find a command or tab"
     codigo: "QUICK ACCESS   /   " + results.length + " MATCHES"
+    legenda: results.length + (results.length === 1 ? " match" : " matches")
     largura: 672
     onCancelado: fechar()
     property var entries: []
@@ -96,12 +97,12 @@ Modal {
     onResultsChanged: if (listView) listView.currentIndex = results.length ? 0 : -1
     Item {
         width: parent.width; height: 40
-        Rectangle { anchors.fill: parent; radius: 6; color: Tema.painel; border.color: Tema.destaque }
-        Codigo { x: 13; anchors.verticalCenter: parent.verticalCenter; text: ">"; color: Tema.destaque; tamanho: 17 }
+        Rectangle { anchors.fill: parent; radius: Tema.rounded(6, 12); color: Tema.painel; border.color: Tema.lit(Tema.destaque, 1) }
+        Codigo { x: 13; anchors.verticalCenter: parent.verticalCenter; text: Tema.caps ? ">" : "⌕"; color: Tema.sign(Tema.destaque); tamanho: 17 }
         TextInput {
             id: search
             x: 34; width: parent.width - 45; anchors.verticalCenter: parent.verticalCenter
-            font.family: Tema.fTexto; font.pixelSize: 15; color: Tema.texto
+            font: Tema.nome(15); color: Tema.texto
             clip: true; selectByMouse: true
             Accessible.name: "Search commands and tabs"
             Keys.onEscapePressed: palette.fechar()
@@ -122,7 +123,7 @@ Modal {
         model: palette.results
         keyNavigationWraps: true
         highlightMoveDuration: Tema.rapido; highlightMoveVelocity: -1
-        highlight: Rectangle { color: Tema.selecao; radius: 4; border.color: Tema.linhaMarca }
+        highlight: Rectangle { color: Tema.selecao; radius: Tema.rounded(4, 9); border.color: Tema.linhaMarca }
         delegate: Item {
             required property int index
             required property var modelData
@@ -130,13 +131,13 @@ Modal {
             Text {
                 textFormat: Text.PlainText; x: 14; width: parent.width * 0.6 - 16; anchors.verticalCenter: parent.verticalCenter
                 text: parent.modelData.label; elide: Text.ElideMiddle
-                font.family: Tema.fTexto; font.pixelSize: 14
+                font: Tema.nome(14)
                 color: parent.ListView.isCurrentItem ? Tema.destaque : Tema.texto
             }
             Codigo {
                 x: parent.width * 0.6; width: parent.width * 0.4 - 12
                 anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignRight
-                text: parent.modelData.detail; elide: Text.ElideMiddle; tamanho: 11; color: Tema.texto2
+                text: parent.modelData.detail; elide: Text.ElideMiddle; tamanho: Tema.caps ? 11 : 12; color: Tema.texto2
             }
             MouseArea {
                 anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

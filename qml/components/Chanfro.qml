@@ -1,9 +1,14 @@
 import QtQuick
 import QtQuick.Shapes
 
+// A small surface: cut at the corners that are named, or round, or some of
+// both, as the scale says. `corte` is the cut at the futuristic end, and
+// `macio` how round it is at the modern one.
 Shape {
     id: s
     property real corte: Tema.chanfro
+    property real macio: corte > 0 ? 3 + corte : 0
+    property real luz: 0    // 0 to 1: raised, a little lighter at the top
     property bool cortaSE: true
     property bool cortaSD: false
     property bool cortaID: true
@@ -20,12 +25,26 @@ Shape {
     preferredRendererType: Shape.CurveRenderer
 
     readonly property var pontos: {
-        const w = width, h = height, c = Math.min(corte, w / 2, h / 2), m = Math.max(espessura, 1) / 2
+        const w = width, h = height, m = Math.max(espessura, 1) / 2
+        const c = Tema.ticks ? 0 : Math.min(corte * Tema.cut / 14, w / 2, h / 2), r = Math.min(Tema.rounded(0, macio), w / 2, h / 2) - m
         let p = []
-        if (cortaSE) p.push(Qt.point(m, m + c), Qt.point(m + c, m)); else p.push(Qt.point(m, m))
-        if (cortaSD) p.push(Qt.point(w - m - c, m), Qt.point(w - m, m + c)); else p.push(Qt.point(w - m, m))
-        if (cortaID) p.push(Qt.point(w - m, h - m - c), Qt.point(w - m - c, h - m)); else p.push(Qt.point(w - m, h - m))
-        if (cortaIE) p.push(Qt.point(m + c, h - m), Qt.point(m, h - m - c)); else p.push(Qt.point(m, h - m))
+        // Whatever takes more of the corner, the cut or the rounding.
+        const round = r > 0.5, sharp = c > r * 0.586, steps = Math.max(3, Math.min(10, Math.ceil(r * 0.8)))
+        function corner(x, y, from, cut, a, b) {
+            if (cut && sharp || !round && cut) p.push(a, b)
+            else if (!round) p.push(Qt.point(x, y))
+            else {
+                const cx = x + (x < w / 2 ? r : -r), cy = y + (y < h / 2 ? r : -r)
+                for (let i = 0; i <= steps; i++) {
+                    const t = (from + i / steps) * Math.PI / 2
+                    p.push(Qt.point(cx + r * Math.cos(t), cy + r * Math.sin(t)))
+                }
+            }
+        }
+        corner(m, m, 2, cortaSE, Qt.point(m, m + c), Qt.point(m + c, m))
+        corner(w - m, m, 3, cortaSD, Qt.point(w - m - c, m), Qt.point(w - m, m + c))
+        corner(w - m, h - m, 0, cortaID, Qt.point(w - m, h - m - c), Qt.point(w - m - c, h - m))
+        corner(m, h - m, 1, cortaIE, Qt.point(m + c, h - m), Qt.point(m, h - m - c))
         p.push(p[0])
         return p
     }
@@ -53,7 +72,13 @@ Shape {
         return [ida, volta]
     }
 
+    property LinearGradient _luz: LinearGradient {
+        y2: s.height
+        GradientStop { position: 0; color: Qt.lighter(s.preenchimento, 1 + 0.5 * s.luz) }
+        GradientStop { position: 1; color: s.preenchimento }
+    }
     ShapePath {
+        fillGradient: s.luz > 0 ? s._luz : null
         fillColor: Qt.rgba(s.preenchimento.r, s.preenchimento.g, s.preenchimento.b, s.preenchimento.a * s.superficie)
         strokeColor: s.espessura > 0 && s.traco >= 1
             ? Qt.rgba(s.borda.r + (s.corTraco.r - s.borda.r) * s.realce, s.borda.g + (s.corTraco.g - s.borda.g) * s.realce,

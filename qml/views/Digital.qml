@@ -13,8 +13,10 @@ Item {
     property real tempo: 0
     property string nome: ""
     readonly property bool ligado: progresso < 1
-    // Motion or Hologram turned down leaves a plain fade.
-    readonly property bool cheio: !Tema.subtle && !Tema.reduzir && Tema.hologram
+    // Motion turned down leaves a plain fade. The scale from modern to futuristic
+    // says how much of the data is seen: at the modern end only a soft edge.
+    readonly property bool cheio: !Tema.subtle && !Tema.reduzir
+    readonly property bool blocado: cheio && Tema.light >= 0.4
     readonly property bool camada: ligado && Tema.efeitos && width > 0 && height > 0
     readonly property color cor: apagar ? Tema.alerta : Tema.destaque
     readonly property color cor2: apagar ? Tema.destaque : Tema.secundaria
@@ -39,6 +41,7 @@ Item {
             property real seed: g.semente
             property real along: g.deitado ? 1 : 0
             property real erase: g.apagar ? 1 : 0
+            property real amount: Tema.light
             fragmentShader: "qrc:/assets/shaders/digital.frag.qsb"
         }
     }
@@ -51,13 +54,13 @@ Item {
         opacity: Math.min(1, (1 - g.progresso) * 6)
         sourceComponent: Rectangle {
             width: conta.implicitWidth + 8; height: conta.implicitHeight + 2
-            color: Tema.alfa(Tema.fundo, 0.8)
+            color: Tema.alfa(Tema.fundo, 0.8); radius: Tema.rounded(0, 6)
             Text {
                 id: conta
                 anchors.centerIn: parent
                 textFormat: Text.PlainText
-                text: Ds.t(g.apagar ? "mov.apagar" : "mov.escrever") + " " + Math.floor(g.progresso * 100).toString().padStart(2, "0") + "%"
-                font.family: Tema.fMono; font.pixelSize: 9; font.bold: true
+                text: Tema.caps ? Ds.t(g.apagar ? "mov.apagar" : "mov.escrever") + " " + Math.floor(g.progresso * 100).toString().padStart(2, "0") + "%" : Math.floor(g.progresso * 100) + "%"
+                font: Tema.numero(9, { bold: true })
                 color: g.cor
             }
         }
@@ -67,26 +70,26 @@ Item {
         active: g.ligado && !Tema.efeitos
         sourceComponent: Item {
             id: blocos
-            readonly property int colunas: !g.cheio ? 1 : g.deitado ? 24 : 7
-            readonly property int linhas: !g.cheio || g.deitado ? 1 : 7
+            readonly property int colunas: !g.blocado ? 1 : g.deitado ? 24 : 7
+            readonly property int linhas: !g.blocado || g.deitado ? 1 : 7
             Repeater {
                 model: blocos.colunas * blocos.linhas
                 Rectangle {
                     required property int index
                     readonly property int c: index % blocos.colunas
                     readonly property int l: Math.floor(index / blocos.colunas)
-                    readonly property real quando: !g.cheio ? 0 : (g.deitado ? c / blocos.colunas : 1 - (l + 1) / blocos.linhas) * 0.7
+                    readonly property real quando: !g.blocado ? 0 : (g.deitado ? c / blocos.colunas : 1 - (l + 1) / blocos.linhas) * 0.7
                                                    + ((index * 37 + g.semente) % 11) / 11 * 0.2
-                    readonly property real k: Math.max(0, Math.min(1, (g.progresso - quando) / (g.cheio ? 0.1 : 1)))
+                    readonly property real k: Math.max(0, Math.min(1, (g.progresso - quando) / (g.blocado ? 0.1 : 1)))
                     x: Math.floor(c * g.width / blocos.colunas); y: Math.floor(l * g.height / blocos.linhas)
                     width: Math.floor((c + 1) * g.width / blocos.colunas) - x; height: Math.floor((l + 1) * g.height / blocos.linhas) - y
                     visible: k < 1
-                    opacity: g.cheio && k > 0 ? 0.75 * (1 - k) + 0.25 : 1 - (g.cheio ? 0 : k)
-                    color: g.cheio && k > 0 ? (index % 3 ? g.cor : g.cor2) : Tema.base
+                    opacity: g.blocado && k > 0 ? 0.75 * (1 - k) + 0.25 : 1 - (g.blocado ? 0 : k)
+                    color: g.blocado && k > 0 ? (index % 3 ? g.cor : g.cor2) : Tema.base
                 }
             }
             Rectangle {
-                visible: g.cheio && g.progresso > 0
+                visible: g.blocado && g.progresso > 0
                 x: g.deitado ? g.width * Math.min(1, g.progresso * 1.2) : 0
                 y: g.deitado ? 0 : g.height * (1 - Math.min(1, g.progresso * 1.2))
                 width: g.deitado ? 2 : g.width; height: g.deitado ? g.height : 2

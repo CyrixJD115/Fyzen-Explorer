@@ -2,7 +2,8 @@ import QtQuick
 
 Item {
     id: v
-    visible: !Tema.reduzir && !Tema.subtle
+    visible: !Tema.reduzir && !Tema.subtle && Tema.light > 0
+    opacity: Tema.light
     enabled: false
 
     Canvas {

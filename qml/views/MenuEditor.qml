@@ -244,15 +244,15 @@ Modal {
                         Accessible.checked: shown
                         Accessible.onPressAction: { editor.select(index); editor.toggle(index) }
                         Rectangle {
-                            anchors.fill: parent
+                            anchors.fill: parent; radius: Tema.rounded(0, 7)
                             color: choice.selected ? Tema.selecao : hover.hovered ? Tema.hover : "transparent"
                             Behavior on color { ColorAnimation { duration: Tema.micro } }
                         }
-                        Rectangle { width: 3; height: parent.height; visible: choice.selected; color: Tema.secundaria }
+                        Rectangle { opacity: Tema.marks; width: 3; height: parent.height; visible: choice.selected; color: Tema.secundaria }
                         Rectangle {
                             x: 12; width: 17; height: 17
                             anchors.verticalCenter: parent.verticalCenter
-                            radius: 3
+                            radius: Tema.rounded(3, 6)
                             border.color: choice.shown ? Tema.secundaria : Tema.texto3
                             color: choice.shown ? Tema.secundaria : "transparent"
                             Behavior on color { ColorAnimation { duration: Tema.micro } }
@@ -268,9 +268,8 @@ Modal {
                             anchors.verticalCenter: parent.verticalCenter
                             textFormat: Text.PlainText; text: choice.custom || choice.original
                             elide: Text.ElideRight
-                            font.family: Tema.fTexto; font.pixelSize: 13
+                            font: Tema.nome(13, { strikeout: !choice.shown })
                             color: choice.shown ? Tema.texto : Tema.texto3
-                            font.strikeout: !choice.shown
                         }
                         Codigo {
                             anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
@@ -290,11 +289,11 @@ Modal {
                 anchors.left: tray.right; anchors.leftMargin: 22
                 anchors.right: parent.right
                 spacing: 11
-                Codigo { text: "SELECTED ACTION"; color: Tema.secundaria }
+                Codigo { text: Tema.dito("SELECTED ACTION"); color: Tema.sign(Tema.secundaria) }
                 Text {
                     width: parent.width; elide: Text.ElideMiddle
                     textFormat: Text.PlainText; text: editor.current ? editor.current.original : ""
-                    font.family: Tema.fTexto; font.pixelSize: 18; font.weight: Font.DemiBold
+                    font: Tema.nome(18, { weight: Font.DemiBold })
                     color: Tema.texto
                 }
                 Campo {
@@ -340,7 +339,7 @@ Modal {
                 }
                 Text {
                     width: parent.width
-                    color: Tema.texto2; font.family: Tema.fTexto; font.pixelSize: 12
+                    color: Tema.texto2; font: Tema.nome(12)
                     wrapMode: Text.Wrap
                     text: "Some actions appear only for compatible items, installed services or split views."
                 }

@@ -14,20 +14,17 @@ Column {
     NomeLongo {
         id: nomeL
         width: r.width
-        texto: (r.titulo ? "◇ " : "") + r.nome; linhas: 2; parte: r.parte
-        familia: r.titulo ? Tema.fRotulo : Tema.fTexto
-        tamanho: r.titulo ? 14 : 13
-        peso: r.titulo ? Font.DemiBold : Font.Normal
-        espaco: r.titulo ? 1 : 0
+        texto: (r.titulo && Tema.marks > 0.5 ? "◇ " : "") + r.nome; linhas: 2; parte: r.parte
+        letra: !r.titulo ? Tema.nome(13) : Tema.fRotulo === Tema.sans ? Tema.nome(13, { weight: Font.Medium }) : Tema.rotulo(14, { letterSpacing: 1, capitalization: Font.MixedCase })
         cor: r.aceso ? Tema.destaque : Tema.texto
     }
     Text {
         width: r.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideMiddle
         readonly property int corte: r.codigo.indexOf(" · ")
         textFormat: Text.StyledText
-        text: corte < 0 ? r.codigo
+        text: corte < 0 || !Tema.caps ? r.codigo
             : "<font color='" + Tema.texto3 + "' size='1'>" + r.codigo.slice(0, corte) + "</font> · " + r.codigo.slice(corte + 3)
-        font.family: Tema.fMono; font.pixelSize: 11; font.letterSpacing: 0.5
+        font: Tema.numero(11, { letterSpacing: 0.5 })
         color: Tema.texto2
     }
 }

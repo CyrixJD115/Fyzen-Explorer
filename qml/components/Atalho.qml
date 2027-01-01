@@ -10,7 +10,7 @@ Item {
         anchors.fill: parent
         corte: 3
         preenchimento: Tema.alfa(a.cor, 0.08)
-        borda: Tema.alfa(a.cor, 0.5)
+        borda: Tema.lit(a.cor, 0.5)
     }
     Codigo {
         id: tx

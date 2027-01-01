@@ -737,7 +737,8 @@ Window {
                 height: parent.height
                 visible: meio.placeExtent > 0
                 enabled: janela.locaisVisiveis
-                clip: true
+                // At rest the shadow of the modern end reaches past it.
+                clip: Tema.soft <= 0 || meio.placeExtent < 1
             }
 
             Item {
@@ -812,10 +813,10 @@ Window {
                 visible: meio.detailExtent > 0
                 opacity: meio.detailExtent
                 enabled: janela.logVisivel
-                clip: true
+                clip: Tema.soft <= 0 || meio.detailExtent < 1
                 z: janela.logGaveta ? 5 : 0
                 DenFrame { tone: Tema.secundaria; focusLight: janela.logGaveta ? 0.65 : 0.18 }
-                Chanfro { visible: !Tema.desktop; anchors.fill: parent; corte: Tema.chanfroG; preenchimento: janela.logGaveta ? Tema.elevado : Tema.alfa(Tema.painel, 0.35); borda: Tema.alfa(Tema.destaque, 0.3) }
+                Chanfro { visible: !Tema.desktop; anchors.fill: parent; corte: Tema.chanfroG; preenchimento: janela.logGaveta ? Tema.elevado : Tema.alfa(Tema.painel, 0.35); borda: Tema.lit(Tema.destaque, 0.3) }
                 PainelLog {
                     id: painelLog
                     x: 14; y: 10; width: parent.width - 28; height: Math.max(0, parent.height - 20)
@@ -898,9 +899,9 @@ Window {
                     readonly property color cor: model.n === "erro" || model.n === "aviso" ? Tema.alerta : model.n === "ok" ? Tema.sucesso : Tema.secundaria
                     Timer { interval: av.model.desfazer ? 7000 : 4000; running: !hvA.hovered && !av.leaving; onTriggered: av.leaving = true }
                     HoverHandler { id: hvA }
-                    Chanfro { anchors.fill: parent; corte: 6; preenchimento: Tema.elevado; borda: av.cor }
-                    Rectangle { x: 0; y: 7; width: 3; height: 18; color: av.cor }
-                    Text { textFormat: Text.PlainText; id: tx; x: 14; width: Math.min(implicitWidth, 400); anchors.verticalCenter: parent.verticalCenter; text: av.model.t; elide: Text.ElideRight; font.family: Tema.fTexto; font.pixelSize: 12; color: Tema.texto }
+                    Chanfro { anchors.fill: parent; corte: 6; preenchimento: Tema.elevado; borda: Tema.lit(av.cor, 1) }
+                    Rectangle { x: 8 * (1 - Tema.marks); y: 7; width: 3; height: 18; radius: Tema.rounded(0, 1.5); color: av.cor }
+                    Text { textFormat: Text.PlainText; id: tx; x: 14 + 6 * (1 - Tema.marks); width: Math.min(implicitWidth, 400); anchors.verticalCenter: parent.verticalCenter; text: av.model.t; elide: Text.ElideRight; font: Tema.nome(12); color: Tema.texto }
                     Botao {
                         id: bDesf
                         visible: av.model.desfazer && !!(arquivos.desfazerInfo || {}).pode
@@ -943,7 +944,7 @@ Window {
             onCancelado: fechar()
             onAbertoChanged: if (!aberto) janela.focarArea()
             Leitura { width: parent.width; text: Ds.t("app.permitirTexto") }
-            Text { textFormat: Text.PlainText; width: parent.width; text: "> " + Ds.comoVisto(permitir.caminho); elide: Text.ElideMiddle; font.family: Tema.fTexto; font.pixelSize: 12; color: Tema.texto2 }
+            Text { textFormat: Text.PlainText; width: parent.width; text: "> " + Ds.comoVisto(permitir.caminho); elide: Text.ElideMiddle; font: Tema.nome(12); color: Tema.texto2 }
             acoes: [
                 Botao { text: Ds.t("conf.cancelar"); tipo: "sutil"; onClicado: permitir.fechar() },
                 Botao { text: Ds.t("app.permitir"); icone: "▸"; tipo: "primario"; onClicado: { permitir.fechar(); arquivos.permitirAbrir(permitir.caminho) } }

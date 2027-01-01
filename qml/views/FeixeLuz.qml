@@ -10,13 +10,14 @@ Item {
     anchors.fill: parent
     enabled: false
     function passar() {
-        if (Tema.reduzir || arquivos.movimento !== "completo" || width <= 0) return
+        if (Tema.reduzir || Tema.light <= 0 || arquivos.movimento !== "completo" || width <= 0) return
         anda.restart()
     }
     signal acabou()
     property real _p: -1
     Rectangle {
         visible: anda.running
+        opacity: Tema.light
         width: f.largura
         height: Math.hypot(f.width, f.height) * 1.6
         x: -width + (f.width + width * 2) * f._p - width / 2

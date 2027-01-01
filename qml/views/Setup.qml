@@ -115,12 +115,13 @@ Window {
 
     component Line: Text {
         textFormat: Text.PlainText
-        font.family: Tema.fTexto; font.pixelSize: 13; color: Tema.texto2
+        font: Tema.nome(13); color: Tema.texto2
         wrapMode: Text.WordWrap
     }
     component Mono: Text {
         textFormat: Text.PlainText
-        font.family: Tema.fMono; font.pixelSize: 10; color: Tema.texto3
+        property int tamanho: 10
+        font: Tema.numero(tamanho); color: Tema.texto3
     }
     // Stay in place and change over, so nothing in the window jumps.
     component Page: Item {
@@ -149,8 +150,8 @@ Window {
             DragHandler { target: null; onActiveChanged: if (active) janela.startSystemMove() }
             Row {
                 x: 20; anchors.verticalCenter: parent.verticalCenter; spacing: 10
-                Text { textFormat: Text.PlainText; text: janela.removing ? "REMOVE" : "SETUP"; font.family: Tema.fIdentidade; font.pixelSize: 11; font.bold: true; font.letterSpacing: 2; color: Tema.destaque; anchors.verticalCenter: parent.verticalCenter }
-                CodigoVivo { prefixo: "LINK"; semente: 7341; anchors.verticalCenter: parent.verticalCenter }
+                Text { textFormat: Text.PlainText; text: Tema.dito(janela.removing ? "REMOVE" : "SETUP"); font: Tema.marca(11, 2); color: Tema.destaque; anchors.verticalCenter: parent.verticalCenter }
+                CodigoVivo { visible: Tema.place >= 38; prefixo: "LINK"; semente: 7341; anchors.verticalCenter: parent.verticalCenter }
             }
             Row {
                 anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 6
@@ -164,7 +165,7 @@ Window {
                     Accessible.role: Accessible.Button
                     Accessible.name: name
                     Accessible.onPressAction: clicked()
-                    Chanfro { anchors.fill: parent; corte: 5; preenchimento: Tema.alfa(sign.tone, press.pressed ? 0.5 : hover.hovered ? 0.3 : 0.06); borda: Tema.alfa(sign.tone, hover.hovered ? 1 : 0.4) }
+                    Chanfro { anchors.fill: parent; corte: 5; preenchimento: Tema.alfa(sign.tone, press.pressed ? 0.5 : hover.hovered ? 0.3 : 0.06); borda: Tema.lit(sign.tone, hover.hovered ? 1 : 0.4) }
                     Text { anchors.centerIn: parent; textFormat: Text.PlainText; text: sign.text; font.pixelSize: 12; color: Tema.texto }
                     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { id: press; onTapped: sign.clicked() }
@@ -177,7 +178,7 @@ Window {
         Item {
             id: left
             x: 24; y: 46; width: 290; height: parent.height - y - 24
-            Chanfro { anchors.fill: parent; corte: 14; preenchimento: Tema.alfa(Tema.fundo, 0.55); borda: Tema.alfa(Tema.destaque, 0.35) }
+            Chanfro { anchors.fill: parent; corte: 14; preenchimento: Tema.alfa(Tema.fundo, 0.55); borda: Tema.lit(Tema.destaque, 0.35) }
             Item {
                 id: mark
                 readonly property real part: janela.removing ? 1 - janela.shown : janela.shown
@@ -213,10 +214,10 @@ Window {
             }
             Column {
                 y: 236; width: parent.width; spacing: 5
-                TextoGlitch { anchors.horizontalCenter: parent.horizontalCenter; text: "FYZEN EXPLORER"; font.family: Tema.fIdentidade; font.pixelSize: 19; font.bold: true; color: Tema.texto }
-                Mono { anchors.horizontalCenter: parent.horizontalCenter; color: Tema.destaque; text: "VERSION " + (janela.removing ? janela.info.instalada || janela.info.versao : janela.info.versao) }
+                TextoGlitch { anchors.horizontalCenter: parent.horizontalCenter; text: Tema.fIdentidade === Tema.sans ? "Fyzen Explorer" : "FYZEN EXPLORER"; font: Tema.marca(19, 0); color: Tema.texto }
+                Mono { anchors.horizontalCenter: parent.horizontalCenter; color: Tema.destaque; text: Tema.dito("VERSION") + " " + (janela.removing ? janela.info.instalada || janela.info.versao : janela.info.versao) }
             }
-            CodigoBarras { x: 24; y: 300; width: parent.width - 48; height: 22; texto: "FYZEN" + janela.info.versao; cor: Tema.alfa(Tema.destaque, 0.55) }
+            CodigoBarras { visible: Tema.place >= 38; x: 24; y: 300; width: parent.width - 48; height: 22; texto: "FYZEN" + janela.info.versao; cor: Tema.alfa(Tema.destaque, 0.55) }
             // A cell for every file, in the order they are written.
             Item {
                 id: cells
@@ -277,11 +278,11 @@ Window {
                             Item {
                                 width: parent.width - change.width - 8; height: 34
                                 Chanfro { anchors.fill: parent; corte: 6; preenchimento: Tema.entrada; borda: Tema.linha }
-                                Text { textFormat: Text.PlainText; x: 10; width: parent.width - 20; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideMiddle; text: Ds.comoVisto(janela.folder); font.family: Tema.fMono; font.pixelSize: 11; color: Tema.texto }
+                                Text { textFormat: Text.PlainText; x: 10; width: parent.width - 20; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideMiddle; text: Ds.comoVisto(janela.folder); font: Tema.numero(11); color: Tema.texto }
                             }
                             Botao { id: change; text: "Change"; tamanho: 12; onClicado: chooser.open() }
                         }
-                        Mono { text: janela.info.arquivos + " FILES · " + (janela.info.bytes / 1048576).toFixed(0) + " MB" }
+                        Mono { text: janela.info.arquivos + (Tema.caps ? " FILES · " : " files · ") + (janela.info.bytes / 1048576).toFixed(0) + " MB" }
                     }
                     Item { width: 1; height: 2 }
                     Column {
@@ -307,12 +308,12 @@ Window {
                     Text {
                         textFormat: Text.PlainText
                         text: Math.floor(janela.shown * 100).toString().padStart(2, "0") + "%"
-                        font.family: Tema.fIdentidade; font.pixelSize: 68; font.bold: true; color: Tema.texto
+                        font: Tema.marca(68, 0); color: Tema.texto
                     }
                     BarraSegmentada { width: parent.width; height: 14; valor: janela.shown; cor: janela.removing ? Tema.alerta : Tema.destaque }
                     Mono {
-                        font.pixelSize: 11; color: Tema.texto2
-                        text: janela.cellsLit + " / " + janela.info.arquivos + " FILES · " + (janela.shown * janela.info.bytes / 1048576).toFixed(1) + " MB"
+                        tamanho: 11; color: Tema.texto2
+                        text: janela.cellsLit + " / " + janela.info.arquivos + (Tema.caps ? " FILES · " : " files · ") + (janela.shown * janela.info.bytes / 1048576).toFixed(1) + " MB"
                     }
                     // The last names, still turning into text.
                     Column {

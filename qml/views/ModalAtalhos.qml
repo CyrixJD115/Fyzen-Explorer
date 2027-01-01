@@ -42,7 +42,7 @@ Modal {
         width: parent.width; spacing: 10
         Item {
             width: parent.width; height: 380
-            Chanfro { anchors.fill: parent; corte: 6; preenchimento: Tema.alfa(Tema.fundo, 0.5); borda: Tema.alfa(Tema.destaque, 0.35) }
+            Chanfro { anchors.fill: parent; corte: 6; preenchimento: Tema.alfa(Tema.fundo, 0.5); borda: Tema.lit(Tema.destaque, 0.35) }
             GridView {
                 id: gv
                 Rolagem { parent: gv; anchors.fill: parent; z: 2; alvo: gv; passo: 112; showBar: false }
@@ -54,8 +54,8 @@ Modal {
                     required property string modelData
                     width: gv.cellWidth; height: gv.cellHeight
                     readonly property bool grav: mt.gravando === modelData
-                    Rectangle { anchors.fill: parent; anchors.margins: 1; color: parent.grav ? Tema.alfa(Tema.secundaria, 0.18) : hv.hovered ? Tema.hover : "transparent" }
-                    Text { textFormat: Text.PlainText; x: 8; width: parent.width - 190; anchors.verticalCenter: parent.verticalCenter; text: Ds.t("at." + modelData); elide: Text.ElideRight; font.family: Tema.fTexto; font.pixelSize: 12; color: Tema.texto }
+                    Rectangle { anchors.fill: parent; anchors.margins: 1; radius: Tema.rounded(0, 7); color: parent.grav ? Tema.alfa(Tema.secundaria, 0.18) : hv.hovered ? Tema.hover : "transparent" }
+                    Text { textFormat: Text.PlainText; x: 8; width: parent.width - 190; anchors.verticalCenter: parent.verticalCenter; text: Ds.t("at." + modelData); elide: Text.ElideRight; font: Tema.nome(12); color: Tema.texto }
                     Chip {
                         anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
                         texto: parent.grav ? Ds.t("at.gravando") : (Ds.tecla((arquivos.atalhos || {})[modelData]) || "—")

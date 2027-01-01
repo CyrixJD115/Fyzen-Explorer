@@ -53,7 +53,8 @@ Item {
     property string _alvo: text
 
     function disparar(decodificar) {
-        if (Tema.reduzir || Tema.subtle || !g.visible) { tick.stop(); base.x = 0; _alvo = text; _mostrado = text; return }
+        // Letters fall into place as on a screen of light. Elsewhere they are simply there.
+        if (Tema.reduzir || Tema.subtle || Tema.light < 0.4 || !g.visible) { tick.stop(); base.x = 0; _alvo = text; _mostrado = text; return }
         _alvo = text
         _passo = 0
         _passos = decodificar ? 9 : 5
@@ -94,7 +95,7 @@ Item {
     }
 
     Timer {
-        running: g.ocioso && !Tema.reduzir && !Tema.subtle && g.visible && Qt.application.state === Qt.ApplicationActive
+        running: g.ocioso && Tema.light >= 0.4 && !Tema.reduzir && !Tema.subtle && g.visible && Qt.application.state === Qt.ApplicationActive
         interval: 5200 + Math.random() * 6000
         repeat: true
         onTriggered: { interval = 5200 + Math.random() * 6000; g.disparar(false) }

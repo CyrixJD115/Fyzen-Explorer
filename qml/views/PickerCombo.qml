@@ -5,11 +5,11 @@ import "../components"
 Controls.ComboBox {
     id: field
     height: 34
-    font.family: Tema.fTexto; font.pixelSize: 13
+    font: Tema.nome(13)
     leftPadding: 10; rightPadding: 28
     background: Chanfro {
         corte: 5; preenchimento: Tema.entrada
-        borda: field.activeFocus || field.hovered ? Tema.destaque : Tema.linhaMarca
+        borda: field.activeFocus || field.hovered ? Tema.lit(Tema.destaque, 1) : Tema.linhaMarca
     }
     contentItem: Text {
         text: field.displayText; color: Tema.texto; textFormat: Text.PlainText
@@ -32,7 +32,7 @@ Controls.ComboBox {
     popup: Controls.Popup {
         width: field.width; y: field.height
         padding: 2; margins: 10; height: Math.min(260, 4 + field.count * 32)
-        background: Rectangle { color: Tema.elevado; border.color: Tema.linhaMarca }
+        background: Rectangle { radius: Tema.rounded(0, 9); color: Tema.elevado; border.color: Tema.linhaMarca }
         contentItem: ListView {
             id: drop; clip: true; model: field.popup.visible ? field.delegateModel : null
             currentIndex: field.highlightedIndex

@@ -50,7 +50,8 @@ Item {
     }
     onDurationChanged: if (!duration && animation.running) animation.complete()
     DenFrame {
-        visible: root.progress < 1 && Tema.hologram && Tema.efeitos && root.style !== "fade"
+        visible: root.progress < 1 && Tema.efeitos && root.style !== "fade"
+        round: 0
         progress: root.progress
         travel: root.travel
         vertical: root.vertical

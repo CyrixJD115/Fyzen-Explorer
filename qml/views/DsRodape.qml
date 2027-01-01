@@ -3,7 +3,8 @@ import "../components"
 
 Item {
     id: r
-    height: 40
+    height: 28 + 12 * enfeite.presenca
+    Enfeite { id: enfeite; de: 57 }
     property var aba: arquivos.aba
     readonly property var ops: arquivos.operacoes || []
     readonly property var op: ops.length ? (ops.slice().reverse().find(o => ["contando", "rodando", "conflito", "fila"].indexOf(o.estado) >= 0) || ops[ops.length - 1]) : null
@@ -31,26 +32,26 @@ Item {
     }
     Connections { target: r.aba; function onCarregou() { barraUso.pulsar() } }
 
-    Rectangle { width: parent.width; height: 1; color: Tema.alfa(Tema.destaque, 0.5) }
+    Rectangle { width: parent.width; height: 1; color: Tema.lit(Tema.destaque, 0.5) }
     Row {
         x: 14; y: 6
         spacing: 14
         Text {
             textFormat: Text.PlainText
-            text: r.aba ? (r.aba.modoBusca ? (r.aba.buscando ? Ds.t("busca.varrendo", { n: r.aba.modelo.rowCount() }) : Ds.t("busca.resultados", { q: r.aba.textoBusca, n: r.aba.modelo.rowCount() })) : r.aba.contagem.toUpperCase()) : ""
-            font.family: Tema.fMono; font.pixelSize: 11; color: r.aba && r.aba.buscando ? Tema.secundaria : Tema.texto2
+            text: r.aba ? (r.aba.modoBusca ? (r.aba.buscando ? Ds.t("busca.varrendo", { n: r.aba.modelo.rowCount() }) : Ds.t("busca.resultados", { q: r.aba.textoBusca, n: r.aba.modelo.rowCount() })) : Tema.caps ? r.aba.contagem.toUpperCase() : r.aba.contagem) : ""
+            font: Tema.numero(11); color: r.aba && r.aba.buscando ? Tema.secundaria : Tema.texto2
         }
         Text {
             textFormat: Text.PlainText
             visible: !!r.aba && r.aba.qtdSelecionados > 0
-            text: Ds.t("rod.sel", { n: r.aba ? r.aba.qtdSelecionados : 0 }) + " · " + r.tamSel
-            font.family: Tema.fMono; font.pixelSize: 11; color: Tema.destaque
+            text: Ds.t("rod.sel", { n: r.aba ? r.aba.qtdSelecionados : 0 }) + (Tema.caps || r.tamSel !== "—" ? " · " + r.tamSel : "")
+            font: Tema.numero(11); color: Tema.destaque
         }
         Text {
             textFormat: Text.PlainText
             visible: arquivos.area && arquivos.area.quantidade > 0
             text: arquivos.area ? Ds.t("rod.area", { n: arquivos.area.quantidade, m: arquivos.area.modo === "recortar" ? Ds.t("rod.recortar") : Ds.t("rod.copiar") }) : ""
-            font.family: Tema.fMono; font.pixelSize: 11; color: Tema.secundaria
+            font: Tema.numero(11); color: Tema.secundaria
         }
     }
     Item {
@@ -62,6 +63,7 @@ Item {
             spacing: 10
             BarraOperacao {
                 width: 170; height: 10
+                opacity: r.op ? 1 : Tema.marks
                 anchors.verticalCenter: parent.verticalCenter
                 valor: r.op ? (r.op.estado === "ok" ? 1 : Math.max(0, r.op.progresso)) : 0
                 indeterminado: !!r.op && (r.op.estado === "contando" || r.op.progresso < 0) && r.op.estado !== "ok"
@@ -77,7 +79,7 @@ Item {
                 text: !r.op ? Ds.t("rod.semOp")
                     : r.op.estado === "rodando" ? r.op.rotulo + " " + (r.op.feitos + 1) + "/" + r.op.total + " · " + Math.round(r.op.progresso * 100) + "% · " + r.op.velocidade
                     : r.op.rotulo + " · " + Ds.t("op." + r.op.estado)
-                font.family: Tema.fMono; font.pixelSize: 11
+                font: Tema.numero(11)
                 color: !r.op ? Tema.texto3 : r.op.estado === "conflito" || r.op.estado === "erro" ? Tema.alerta : r.op.estado === "ok" ? Tema.texto2 : Tema.secundaria
             }
         }
@@ -91,13 +93,13 @@ Item {
             id: f1
             anchors.verticalCenter: parent.verticalCenter
             text: Ds.t("rod.atalhos")
-            font.family: Tema.fMono; font.pixelSize: 11
+            font: Tema.numero(11)
             color: maF1.containsMouse ? Tema.secundaria : Tema.texto2
             MouseArea { id: maF1; anchors.fill: parent; anchors.margins: -3; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Ds.janela.abrirAtalhos() }
         }
-        CodigoBarras { width: 60; height: 12; texto: r.aba ? r.aba.codigo : ""; anchors.verticalCenter: parent.verticalCenter }
-        Text { textFormat: Text.PlainText; text: r.aba ? r.aba.codigo : ""; font.family: Tema.fMono; font.pixelSize: 11; color: Tema.texto3 }
-        Text { textFormat: Text.PlainText; text: r.aba ? Ds.t("rod.livre", { v: r.aba.livre }) : ""; font.family: Tema.fMono; font.pixelSize: 11; color: Tema.texto2 }
+        CodigoBarras { visible: Tema.codes; width: 60; height: 12; texto: r.aba ? r.aba.codigo : ""; anchors.verticalCenter: parent.verticalCenter }
+        Text { visible: Tema.codes; textFormat: Text.PlainText; text: r.aba ? r.aba.codigo : ""; font: Tema.numero(11); color: Tema.texto3 }
+        Text { textFormat: Text.PlainText; text: r.aba ? Ds.t("rod.livre", { v: r.aba.livre }) : ""; font: Tema.numero(11); color: Tema.texto2 }
         BarraPulso {
             id: barraUso
             visible: r.uso >= 0
@@ -110,10 +112,11 @@ Item {
     }
     Rectangle {
         anchors.bottom: parent.bottom; anchors.bottomMargin: 2
+        visible: opacity > 0; opacity: enfeite.presenca
         x: 14; width: parent.width - 120; height: 8
         color: Tema.alfa(arquivos.admin ? Tema.alerta : Tema.destaque, 0.85)
         Behavior on color { ColorAnimation { duration: Tema.padrao } }
-        Text { textFormat: Text.PlainText; x: 6; anchors.verticalCenter: parent.verticalCenter; text: "FYZEN EXPLORER // " + (r.aba ? r.aba.codigo : "") + (arquivos.admin ? " // ROOT" : " // FILESYSTEM"); font.family: Tema.fMono; font.pixelSize: 6; color: Tema.escuro }
+        Text { textFormat: Text.PlainText; x: 6; anchors.verticalCenter: parent.verticalCenter; text: "FYZEN EXPLORER // " + (r.aba ? r.aba.codigo : "") + (arquivos.admin ? " // ROOT" : " // FILESYSTEM"); font: Tema.numero(6); color: Tema.escuro }
     }
-    CodigoBarras { anchors.right: parent.right; anchors.rightMargin: 14; anchors.bottom: parent.bottom; anchors.bottomMargin: 1; width: 90; height: 10; texto: "FYZEN EXPLORER" + (r.aba ? r.aba.codigo : "") }
+    CodigoBarras { visible: opacity > 0; opacity: enfeite.presenca; anchors.right: parent.right; anchors.rightMargin: 14; anchors.bottom: parent.bottom; anchors.bottomMargin: 1; width: 90; height: 10; texto: "FYZEN EXPLORER" + (r.aba ? r.aba.codigo : "") }
 }

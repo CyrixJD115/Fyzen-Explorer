@@ -7,6 +7,7 @@ Modal {
     largura: 844
     titulo: "Explorer settings"
     codigo: opcoes.classic ? "CYBERKDE" : manager + "   /   " + arquivos.paleta.nome
+    legenda: (arquivos.theme.managed ? "Den" : "Fyzen") + "  ·  " + Tema.dito(arquivos.paleta.nome)
     readonly property string manager: arquivos.theme.managed ? "DEN" : "FYZEN"
     readonly property var local: arquivos.theme.local || {}
     readonly property var profile: arquivos.profile
@@ -20,7 +21,7 @@ Modal {
         width: 146; height: 32
         Text {
             x: 2; anchors.verticalCenter: parent.verticalCenter; text: parent.label
-            font.family: Tema.fTexto; font.pixelSize: 13; color: Tema.texto
+            font: Tema.nome(13); color: Tema.texto
         }
         Text {
             anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
@@ -56,19 +57,16 @@ Modal {
         }
         Row {
             Label { label: opcoes.hyprland ? "In-app reveal" : "Window reveal"; option: "reveal" }
-            SettingsChoice { unit: 117; option: "reveal"; labels: ["Unfold", "Sweep", "Scan", "Fade"]; values: ["unfold", "sweep", "scan", "fade"] }
+            SettingsChoice { unit: 94; option: "reveal"; labels: ["Auto", "Unfold", "Sweep", "Scan", "Fade"]; values: ["auto", "unfold", "sweep", "scan", "fade"] }
             Item { width: 12; height: 1 }
             Botao {
-                text: "Preview"; tamanho: 11; width: 143; height: 32; habilitado: !Tema.reduzir
+                text: "Preview"; tamanho: 11; width: 141; height: 32; habilitado: !Tema.reduzir
                 onClicado: Ds.janela.replayReveal()
             }
         }
         Row {
-            Label { label: "Frame"; option: "hologram" }
-            SettingsChoice { unit: 145; option: "hologram"; labels: ["Hologram", "Plain"]; values: [true, false] }
-            Item { width: 36; height: 1 }
-            Label { label: "Terminal text"; option: "terminalFont" }
-            SettingsStepper { option: "terminalFont"; min: 9; max: 22; increment: 1 }
+            Label { label: "Look"; option: "holoStyle" }
+            SettingsScale { width: 650 }
         }
         Rectangle { height: 1; width: parent.width; color: Tema.linhaMarca }
         Row {
@@ -83,10 +81,13 @@ Modal {
         }
         Row {
             Label { label: "Places"; option: "places" }
-            SettingsChoice { unit: 145; option: "places"; labels: ["Show", "Hide"]; values: [true, false] }
-            Item { width: 36; height: 1 }
-            Label { label: "Details"; option: "details" }
-            SettingsChoice { unit: 75; option: "details"; labels: ["Show", "Hide"]; values: [true, false] }
+            SettingsChoice { unit: 54; option: "places"; labels: ["Show", "Hide"]; values: [true, false] }
+            Item { width: 20; height: 1 }
+            Label { width: 84; label: "Details"; option: "details" }
+            SettingsChoice { unit: 54; option: "details"; labels: ["Show", "Hide"]; values: [true, false] }
+            Item { width: 20; height: 1 }
+            Label { width: 126; label: "Terminal text"; option: "terminalFont" }
+            SettingsStepper { option: "terminalFont"; min: 9; max: 22; increment: 1 }
         }
         Leitura {
             width: parent.width; tamanho: 12

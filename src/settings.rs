@@ -6,6 +6,8 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
+use crate::style;
+
 fn base() -> PathBuf {
     crate::sys::config_dir()
 }
@@ -28,6 +30,18 @@ fn read(path: &Path) -> Value {
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
         .filter(Value::is_object)
         .unwrap_or_else(|| json!({}))
+}
+/// What was chosen in Fyzen itself. Before the scale from modern to futuristic
+/// the hologram was on or off, which are its two ends.
+fn appearance() -> Value {
+    scaled(read(&config().join("appearance.json")))
+}
+fn scaled(mut local: Value) -> Value {
+    let old = local.as_object_mut().and_then(|l| l.remove("hologram"));
+    if let (Some(on), true) = (old.as_ref().and_then(Value::as_bool), local["holoStyle"].is_null()) {
+        local["holoStyle"] = json!(if on { 100 } else { 0 });
+    }
+    local
 }
 pub fn preferences() -> Value {
     read(&config().join("preferences.json"))
@@ -64,7 +78,7 @@ fn write_config(name: &str, value: &Value) -> io::Result<()> {
 // contains per-folder view history. A missing key always follows Den.
 pub fn customize(key: &str, value: &Value) -> io::Result<Value> {
     let file = "appearance.json";
-    let mut local = read(&config().join(file));
+    let mut local = appearance();
     if key == "reset" {
         local = json!({});
     } else if value.is_null() {
@@ -84,7 +98,7 @@ pub fn customize(key: &str, value: &Value) -> io::Result<Value> {
             | "details"
             | "terminalFont"
             | "reveal"
-            | "hologram"
+            | "holoStyle"
     ) {
         local[key] = value.clone();
     } else {
@@ -133,6 +147,7 @@ fn controls(den: &Value, local: &Value) -> Value {
             .or_else(|| den[id].as_f64())
             .unwrap_or(default)
     };
+    let look = style::own(den, local);
     json!({
         "theme":choice("theme", "fyzenTheme", &["desktop", "mirai", "furarchy-vortex", "furarchy-aurora", "furarchy-ember", "furarchy-midnight", "furarchy-navy", "furarchy-synth", "furarchy-twilight"]),
         "view":choice("view", "fyzenView", &["last","stacks","list","grid","racks"]),
@@ -143,10 +158,10 @@ fn controls(den: &Value, local: &Value) -> Value {
         "fileStyle":choice("fileStyle","fyzenFileStyle",&["holo","native"]),
         "folderStyle":choice("folderStyle","fyzenFolderStyle",&["holo","native"]),
         "thumbnails":choice("thumbnails","fyzenThumbnails",&["color","holo","icons"]),
-        "reveal":choice("reveal", "holoReveal", &["unfold","sweep","scan","fade"]),
+        "reveal":look.get("holoReveal").and_then(Value::as_str).filter(|r| style::REVEALS.contains(r)).unwrap_or("auto"),
         "terminalFont":number("terminalFont","fyzenTerminalFont",13.).round().clamp(9.,22.) as u8,
         "places":flag("places","fyzenPlaces"), "details":flag("details","fyzenDetails"),
-        "hologram":flag("hologram","hologram")
+        "holoStyle":style::position(&look)
     })
 }
 
@@ -226,7 +241,7 @@ pub fn theme(classic: bool) -> Value {
     let file = root.join("hypr-shell.json");
     let settings = read(&file);
     let custom = config().join("appearance.json");
-    let local = read(&custom);
+    let local = appearance();
     let profile = controls(&settings, &local);
     let name = profile["theme"]
         .as_str()
@@ -271,16 +286,26 @@ pub fn theme(classic: bool) -> Value {
     let speed =
         (number("motionSpeed", 1.) * profile["speed"].as_f64().unwrap_or(1.)).clamp(0.1, 4.);
     let subtle = profile["motion"] == "subtle" || !detail;
-    let duration = (number("holoDuration", 520.).clamp(120., 1200.) / speed).round();
+    let own = style::own(&settings, &local);
+    let mut look = style::of(&own);
+    // For small lines, which the strength of the large ones is not meant for.
+    look.insert("wire".into(), json!(style::plain(&own, "line")));
+    let duration = (look["duration"].as_f64().unwrap_or(520.) / speed).round();
+    if !detail {
+        look["glow"] = json!(look["glow"].as_f64().unwrap_or(0.) * 0.6);
+        look["grid"] = json!(0);
+        look["shadow"] = json!(0);
+    }
     let mut colors = json!({"destaque":palette["accent"],"secundaria":palette["second"],"alerta":palette["danger"],
         "fundo":palette["bg"],"nome":title.to_uppercase(),"den":palette});
     colors["frame"] = json!({
-        "on":profile["hologram"], "heavy":settings["holoFrame"]=="heavy",
+        "on":look["hologram"], "heavy":look["heavy"],
         "grid":detail && settings["holoDots"]!=false, "line":number("holoLine",1.).clamp(0.,3.),
         "glow":number("holoGlow",1.).clamp(0.,2.)*if detail{1.}else{0.6},
-        "duration":if motion{duration}else{0.}, "style":profile["reveal"], "speed":speed, "fps":fps,
+        "duration":if motion{duration}else{0.}, "style":look["reveal"], "speed":speed, "fps":fps,
         "subtle":subtle
     });
+    colors["look"] = json!(look);
     json!({"paleta":colors,"movimento":if motion {"completo"}else{"minimo"},"watch":watch(&targets),
         "profile":profile, "local":local, "icons":overrides, "managed":managed})
 }
@@ -381,12 +406,21 @@ mod tests {
             profile,
             json!({"theme":"furarchy-ember","speed":2.0,"view":"grid","details":false,
             "scrollSpeed":1.0,"iconTheme":"","fileStyle":"holo","folderStyle":"holo","thumbnails":"color",
-            "terminalFont":9,"motion":"subtle","places":false,"hologram":true,"reveal":"fade"})
+            "terminalFont":9,"motion":"subtle","places":false,"holoStyle":100.0,"reveal":"fade"})
         );
         let fallback = controls(&Value::Null, &Value::Null);
         assert_eq!(fallback["view"], "last");
         assert_eq!(fallback["theme"], "desktop");
         assert_eq!(fallback["terminalFont"], 13);
+        assert_eq!((&fallback["holoStyle"], &fallback["reveal"]), (&json!(100.0), &json!("auto")));
+        let place = |den: Value, local: Value| controls(&den, &scaled(local))["holoStyle"].clone();
+        assert_eq!(place(json!({"hologram":false}), json!({})), 0.0);
+        assert_eq!(place(json!({"hologram":true,"holoStyle":38}), json!({})), 38.0);
+        assert_eq!(place(json!({"hologram":true,"holoStyle":38}), json!({"holoStyle":62})), 62.0);
+        // What an older Fyzen wrote down.
+        assert_eq!(place(json!({"holoStyle":38}), json!({"hologram":false})), 0.0);
+        assert_eq!(place(json!({"hologram":false}), json!({"hologram":true})), 100.0);
+        assert_eq!(scaled(json!({"hologram":true,"speed":2})), json!({"holoStyle":100,"speed":2}));
     }
 
     #[test]

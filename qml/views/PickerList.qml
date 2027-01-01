@@ -115,13 +115,13 @@ Item {
             required property var modelData
             readonly property bool chosen: pane.selected.includes(modelData.caminho)
             readonly property bool highlighted: ListView.isCurrentItem
-            width: list.width; height: 34
+            width: list.width; height: 34; radius: Tema.rounded(0, 7)
             color: chosen ? Tema.selecao : hit.containsMouse || highlighted ? Tema.hover
                 : index % 2 ? Tema.alfa(Tema.linha, 0.12) : "transparent"
             Accessible.role: Accessible.ListItem
             Accessible.name: modelData.nome
             Accessible.selected: chosen
-            Rectangle { width: 2; height: parent.height; visible: row.chosen || row.highlighted; color: Tema.destaque }
+            Rectangle { opacity: Tema.marks; width: 2; height: parent.height; visible: row.chosen || row.highlighted; color: Tema.destaque }
             Icone {
                 x: 11; y: 6; width: 22; height: 22
                 path: row.modelData.caminho; fonte: row.modelData.iconeUrl
@@ -137,17 +137,17 @@ Item {
             }
             Text {
                 x: 42; width: pane.nameWidth - 50; anchors.verticalCenter: parent.verticalCenter
-                font.family: Tema.fTexto; font.pixelSize: 13; color: row.chosen ? Tema.destaque : Tema.texto
+                font: Tema.nome(13); color: row.chosen ? Tema.destaque : Tema.texto
                 text: row.modelData.nome; textFormat: Text.PlainText; elide: Text.ElideMiddle
             }
             Text {
                 x: pane.nameWidth + 12; width: 91; anchors.verticalCenter: parent.verticalCenter
-                font.family: Tema.fMono; font.pixelSize: 11; color: Tema.texto2
+                font: Tema.numero(11); color: Tema.texto2
                 text: row.modelData.tamanhoTexto; textFormat: Text.PlainText; elide: Text.ElideRight
             }
             Text {
                 x: pane.nameWidth + 112; width: 150; anchors.verticalCenter: parent.verticalCenter
-                font.family: Tema.fMono; font.pixelSize: 11; color: Tema.texto2
+                font: Tema.numero(11); color: Tema.texto2
                 text: row.modelData.modificadoTexto; textFormat: Text.PlainText; elide: Text.ElideRight
             }
             MouseArea {
@@ -160,12 +160,12 @@ Item {
     Rolagem { id: scroll; anchors.fill: list; alvo: list; passo: 136 }
     Text {
         anchors.centerIn: parent; color: Tema.texto2
-        font.family: Tema.fTexto; font.pixelSize: 14
+        font: Tema.nome(14)
         visible: !list.count
         text: pane.dialog.loading ? "Reading folder…" : "No matching items"
     }
     Rectangle {
-        anchors.fill: parent; color: "transparent"
+        anchors.fill: parent; color: "transparent"; radius: Tema.rounded(0, 10)
         border.color: list.activeFocus ? Tema.linhaMarca : Tema.linha
     }
     NumberAnimation {

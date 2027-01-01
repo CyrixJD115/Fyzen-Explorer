@@ -7,6 +7,7 @@ Modal {
     tituloNatural: true
     titulo: viewing ? inputs[0].split("/").pop() : creating ? Ds.t("archive.create") : "Extract archive" + (inputs.length > 1 ? "s" : "")
     codigo: viewing ? "ARCHIVE CONTENTS" : "ARCHIVE   /   " + inputs.length + (inputs.length === 1 ? " ITEM" : " ITEMS")
+    legenda: viewing ? "" : inputs.length + (inputs.length === 1 ? " item" : " items")
     onCancelado: fechar()
 
     property string mode: "create"
@@ -101,7 +102,7 @@ Modal {
         Text {
             width: parent.width; elide: Text.ElideMiddle
             textFormat: Text.PlainText; color: Tema.texto2
-            font { family: Tema.fTexto; pixelSize: 13 }
+            font: Tema.nome(13)
             text: dialog.inputs.map(p => p.split("/").pop()).join("   ·   ")
         }
         Row {
@@ -125,7 +126,7 @@ Modal {
         }
         Column {
             width: parent.width; spacing: 4; visible: dialog.needName
-            Legend { text: dialog.creating ? "ARCHIVE NAME" : "NEW FOLDER NAME" }
+            Legend { text: Tema.dito(dialog.creating ? "ARCHIVE NAME" : "NEW FOLDER NAME") }
             Campo {
                 id: filename
                 width: parent.width
@@ -136,7 +137,7 @@ Modal {
         }
         Column {
             width: parent.width; spacing: 4
-            Legend { text: "DESTINATION" }
+            Legend { text: Tema.dito("DESTINATION") }
             Row {
                 width: parent.width; spacing: 8
                 Campo {
@@ -157,7 +158,7 @@ Modal {
         Row {
             visible: dialog.creating && dialog.format !== "tar"
             spacing: 7
-            Legend { text: "COMPRESSION"; anchors.verticalCenter: parent.verticalCenter }
+            Legend { text: Tema.dito("COMPRESSION"); anchors.verticalCenter: parent.verticalCenter }
             Repeater {
                 model: ["fast", "normal", "small"]
                 Chip {
@@ -181,7 +182,7 @@ Modal {
         width: parent.width; spacing: 8
         Row {
             width: parent.width; spacing: 12
-            Legend { id: filterLabel; text: "FILTER"; anchors.verticalCenter: parent.verticalCenter }
+            Legend { id: filterLabel; text: Tema.dito("FILTER"); anchors.verticalCenter: parent.verticalCenter }
             Campo {
                 id: filter
                 width: parent.width - summary.width - filterLabel.width - 2 * parent.spacing
@@ -208,16 +209,16 @@ Modal {
                     required property int index
                     required property var modelData
                     width: members.width; height: 27
-                    Rectangle { anchors.fill: parent; visible: index % 2 === 1; color: Tema.painel }
+                    Rectangle { anchors.fill: parent; visible: index % 2 === 1; radius: Tema.rounded(0, 6); color: Tema.painel }
                     Codigo {
                         x: 8; width: 68; anchors.verticalCenter: parent.verticalCenter
-                        text: modelData.unsafe ? "UNSAFE" : modelData.kind.toUpperCase()
+                        text: Tema.dito(modelData.unsafe ? "UNSAFE" : modelData.kind.toUpperCase())
                         color: modelData.unsafe ? Tema.alerta : modelData.kind === "folder" ? Tema.destaque : Tema.texto2
                     }
                     Text {
                         x: 80; width: parent.width - 192; anchors.verticalCenter: parent.verticalCenter
                         textFormat: Text.PlainText; elide: Text.ElideMiddle; text: modelData.path
-                        font { family: Tema.fTexto; pixelSize: 13 }
+                        font: Tema.nome(13)
                         color: Tema.texto
                     }
                     Codigo {

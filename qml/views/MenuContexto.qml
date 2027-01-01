@@ -120,8 +120,8 @@ Item {
         property real progress: 1
         Accessible.role: Accessible.PopupMenu
         Accessible.name: ehSub ? "More actions" : "Context menu"
-        FontMetrics { id: fmR; font.family: Tema.fTexto; font.pixelSize: 13 }
-        FontMetrics { id: fmA; font.family: Tema.fMono; font.pixelSize: 10 }
+        FontMetrics { id: fmR; font: Tema.nome(13) }
+        FontMetrics { id: fmA; font: Tema.numero(10) }
         function hint(row) {
             if (row.sub) return "▸"
             const danger = row.perigo && row.original ? row.original : ""
@@ -164,16 +164,17 @@ Item {
             duration: li.ehSub ? Tema.rapido : Tema.d(Tema.desktop ? 180 : 160)
             easing.type: Tema.desktop ? Easing.OutCubic : Easing.Linear
         }
-        DenFrame { tone: li.accent; focusLight: 0.72; progress: li.progress; travel: li.progress }
+        DenFrame { tone: li.accent; round: 13; focusLight: 0.72; progress: Tema.reveal === "fade" ? 1 : li.progress; travel: Tema.reveal === "fade" ? 1 : li.progress; opacity: Tema.reveal === "fade" ? li.progress : 1 }
         Chanfro {
             visible: !Tema.desktop
             anchors.fill: parent; corte: 8; preenchimento: Tema.elevado
-            borda: Tema.alfa(li.accent, 0.7); traco: li.progress
+            borda: Tema.lit(li.accent, 0.7); traco: li.progress
         }
         Rectangle {
             x: 0; y: Tema.desktop ? 9 : 8; width: 3
             height: Tema.desktop ? Math.min(20, parent.height - 18) * li.progress : 18
             color: li.accent
+            opacity: Tema.marks
         }
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
         Flickable {
@@ -210,11 +211,11 @@ Item {
                             y: 4; width: parent.width; height: 1; color: Tema.alfa(Tema.linha, 0.9)
                         }
                         Rectangle {
-                            anchors.fill: parent
+                            anchors.fill: parent; radius: Tema.rounded(0, 7)
                             color: Tema.desktop || entry.modelData.perigo ? Tema.alfa(entry.tone, 0.18) : Tema.selecao
                             opacity: entry.chosen ? 1 : 0
                             Behavior on opacity { NumberAnimation { duration: Tema.micro } }
-                            Rectangle { visible: Tema.desktop; width: 2; height: parent.height; color: entry.tone }
+                            Rectangle { visible: Tema.desktop; opacity: Tema.marks; width: 2; height: parent.height; color: entry.tone }
                         }
                         Text {
                             textFormat: Text.PlainText
@@ -224,7 +225,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - hintText.width - (Tema.desktop ? x + 18 : 34)
                             text: entry.modelData.texto || ""; elide: Text.ElideMiddle
-                            font.family: Tema.fTexto; font.pixelSize: 13
+                            font: Tema.nome(13)
                             color: entry.modelData.desabilitado ? Tema.texto3 : entry.modelData.perigo ? Tema.alerta : Tema.texto
                         }
                         Text {
@@ -234,7 +235,7 @@ Item {
                             anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
                             width: Math.min(implicitWidth, parent.width * 0.57)
                             text: li.hint(entry.modelData); elide: Text.ElideRight
-                            font.family: Tema.fMono; font.pixelSize: Tema.desktop && entry.modelData.sub ? 14 : 10
+                            font: Tema.numero(Tema.desktop && entry.modelData.sub ? 14 : 10)
                             color: Tema.desktop && entry.chosen ? entry.tone : Tema.texto3
                             Behavior on color { ColorAnimation { duration: Tema.micro } }
                         }
@@ -276,18 +277,18 @@ Item {
                 width: parent.width; height: 1; color: Tema.linha
             }
             Rectangle {
-                y: 4; width: parent.width; height: parent.height - 4
+                y: 4; width: parent.width; height: parent.height - 4; radius: Tema.rounded(0, 7)
                 color: parent.active ? Tema.alfa(Tema.secundaria, 0.17) : "transparent"
                 Behavior on color { ColorAnimation { duration: Tema.micro } }
             }
             Text {
                 anchors.left: parent.left; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter
                 anchors.verticalCenterOffset: 2
-                text: "Customize menu…"; color: Tema.secundaria; font.family: Tema.fTexto; font.pixelSize: 13
+                text: "Customize menu…"; color: Tema.sign(Tema.secundaria); font: Tema.nome(13)
             }
             Codigo {
                 anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: 2; text: "≡"; color: Tema.secundaria; tamanho: 18
+                anchors.verticalCenterOffset: 2; text: "≡"; color: Tema.sign(Tema.secundaria); tamanho: 18
             }
             MouseArea {
                 anchors.fill: parent

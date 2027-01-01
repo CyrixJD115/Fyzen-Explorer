@@ -1,7 +1,8 @@
 #version 440
 // One wall of a rack. Folders show a slot for every item inside, as wide as
 // the item is big. Files show their own bytes. The values come in two
-// matrices of sixteen, so no texture is needed.
+// matrices of sixteen, so no texture is needed. At the modern end of the look it
+// is a solid cabinet with plain bars instead of glass and lamps.
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 color;
 layout(std140, binding = 0) uniform buf {
@@ -24,6 +25,9 @@ layout(std140, binding = 0) uniform buf {
     vec2 origin;   // where the ring of a click began
     float ring;
     float front;   // stands before the others, so less shines through
+    float amount;  // 0 to 1: how much light there is
+    vec4 inside;   // what it is made of without it
+    vec4 steel;    // and its edges
 };
 float hash(vec2 p) {
     p = fract(p * vec2(0.12334, 0.45621) + 0.137);
@@ -45,7 +49,7 @@ void main() {
     float edge = 1.0 - min(smoothstep(0.6 * w.x, 1.8 * w.x, rim.x), smoothstep(0.6 * w.y, 1.8 * w.y, rim.y));
     float outside = min(smoothstep(0.0, w.x, rim.x), smoothstep(0.0, w.y, rim.y));
     float rise = 1.0 - qt_TexCoord0.y;
-    float body = mix(0.08, 0.24, rise * rise);
+    float body = mix(0.08, 0.24, rise * rise * amount);
     float sharp = 1.0 - smoothstep(1.0, 3.2, max(w.x, w.y));
     vec2 inner = px - vec2(7.0, 6.0);
     vec2 room = size - vec2(14.0, 12.0);
@@ -53,9 +57,9 @@ void main() {
     float cells = 0.0, mixed = 0.35, hot = 0.0;
     // Lit from the floor up, with a bright line at the front of it.
     float on = smoothstep(0.0, 0.06, power * 1.1 - rise);
-    float start = exp(-abs(power * 1.1 - rise) * 26.0) * step(0.001, power) * step(power, 0.999);
+    float start = exp(-abs(power * 1.1 - rise) * 26.0) * step(0.001, power) * step(power, 0.999) * amount;
     // Mounting rails with holes, on both sides.
-    if (rim.x < 6.0 && rim.x > 2.0) body += 0.20 * step(3.0, mod(px.y, 9.0)) * sharp * step(rim.x, 4.6);
+    if (rim.x < 6.0 && rim.x > 2.0) body += 0.20 * amount * step(3.0, mod(px.y, 9.0)) * sharp * step(rim.x, 4.6);
 
     if (within && slots > 0.5) {
         float tall = room.y / slots, at = floor(inner.y / tall);
@@ -68,7 +72,7 @@ void main() {
         cells = slab * mix(0.07, dir > 0.5 ? 0.62 : 0.40, step(inner.x, room.x * wide) * on);
         cells += slab * step(inner.x, 4.5) * 0.35 * on;
         float lamp = step(room.x - 5.0, inner.x) * step(inner.x, room.x - 1.5) * step(1.0, y) * step(y, 3.6);
-        cells = max(cells, slab * lamp * on * (0.55 + 0.45 * step(0.4, hash(vec2(at, seed)))));
+        cells = max(cells, slab * lamp * on * (0.55 + 0.45 * step(0.4, hash(vec2(at, seed)))) * amount);
         if (more > 0.5) cells = slab * step(3.0, mod(inner.x, 6.0)) * 0.4 * on;
         mixed = dir > 0.5 ? 0.18 : 0.75;
     } else if (within && slots > -0.5 && lines > 0.5) {
@@ -93,6 +97,8 @@ void main() {
     float a = body + cells * (0.62 + 0.38 * rise);
     vec3 rgb = mix(tone.rgb, light.rgb, clamp(cells * mixed + 0.18 * rise, 0.0, 1.0));
     a = mix(a, max(a, 0.62 + 0.25 * rise), lit);
+    float bright = max(amount, lit);
+    rgb = mix(rgb, mix(steel.rgb, tone.rgb, bright), edge * (1.0 - bright));
     a = max(a, edge * (0.55 + 0.45 * rise + 0.3 * lit));
     // Chosen racks are bright all over, so their lights turn dark.
     float dim = clamp(lit * 1.7 - 0.8, 0.0, 1.0);
@@ -101,5 +107,11 @@ void main() {
     float solid = mix(mix(0.66, 0.74, lit), 0.93, front);
     vec3 glass = tone.rgb * 0.07 * solid + rgb * a * shade;
     float alpha = clamp(solid + a * shade * (1.0 - solid), 0.0, 1.0);
+    if (amount < 1.0) {
+        float over = clamp(a * 0.9, 0.0, 1.0);
+        vec3 plain = mix(inside.rgb * mix(0.94, 1.12, rise), rgb, over) * mix(0.72, 1.0, shade);
+        glass = mix(plain, glass, amount);
+        alpha = mix(1.0, alpha, amount);
+    }
     color = vec4(min(glass, vec3(1.0)), alpha) * clamp(outside, 0.0, 1.0) * qt_Opacity;
 }

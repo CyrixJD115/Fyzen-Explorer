@@ -37,7 +37,7 @@ Item {
             else if (e.key === Qt.Key_Escape || e.key === Qt.Key_Right) { Ds.janela.focarArea(); e.accepted = true }
         }
     }
-    DenFrame { focusLight: l.focado ? 0.7 : 0.14 }
+    DenFrame { focusLight: l.focado ? 0.7 : 0.14; chosen: l.focado }
     Rectangle { visible: !Tema.desktop; anchors.right: parent.right; width: 1; height: parent.height; color: Tema.alfa(Tema.destaque, 0.3) }
     Flickable {
         id: places
@@ -58,8 +58,8 @@ Item {
                     spacing: 3
                     Item {
                         width: parent.width; height: 18
-                        Rotulo { text: sec.modelData.titulo; tamanho: 12; color: Tema.destaque; anchors.verticalCenter: parent.verticalCenter }
-                        Rectangle { x: 90; width: parent.width - 90; height: 1; color: Tema.alfa(Tema.destaque, 0.3); anchors.verticalCenter: parent.verticalCenter }
+                        Rotulo { id: titulo; text: Tema.dito(sec.modelData.titulo); tamanho: 12; color: Tema.sign(Tema.destaque); anchors.verticalCenter: parent.verticalCenter }
+                        Rectangle { opacity: Tema.marks; x: Math.max(90, titulo.implicitWidth + 10); width: parent.width - x; height: 1; color: Tema.lit(Tema.destaque, 0.3); anchors.verticalCenter: parent.verticalCenter }
                         MouseArea {
                             anchors.fill: parent
                             enabled: !!sec.modelData.caminho
@@ -74,8 +74,8 @@ Item {
                     Item {
                         visible: sec.modelData.secao === "lixeira"
                         width: parent.width; height: 24
-                        Rectangle { anchors.fill: parent; color: "transparent"; border.width: 2; border.color: Tema.secundaria; visible: l.focado && l.plano[l.cursor] && l.plano[l.cursor].chave === "lixeira"; z: 2 }
-                        Rectangle { anchors.fill: parent; color: soltaLx.containsDrag ? Tema.alfa(Tema.alerta, 0.35) : l.atual === "trash:" ? Tema.selecao : (mlx.containsMouse ? Tema.hover : "transparent"); border.width: soltaLx.containsDrag ? 1 : 0; border.color: Tema.alerta }
+                        Rectangle { anchors.fill: parent; radius: Tema.rounded(0, 7); color: "transparent"; border.width: 2; border.color: Tema.secundaria; visible: l.focado && l.plano[l.cursor] && l.plano[l.cursor].chave === "lixeira"; z: 2 }
+                        Rectangle { anchors.fill: parent; radius: Tema.rounded(0, 7); color: soltaLx.containsDrag ? Tema.alfa(Tema.alerta, 0.35) : l.atual === "trash:" ? Tema.selecao : (mlx.containsMouse ? Tema.hover : "transparent"); border.width: soltaLx.containsDrag ? 1 : 0; border.color: Tema.alerta }
                         Icone {
                             x: 8; anchors.verticalCenter: parent.verticalCenter; width: 16; height: 16
                             fonte: "image://icone/" + (sec.modelData.cheia ? "user-trash-full" : "user-trash")
@@ -83,14 +83,14 @@ Item {
                             colorir: 0.9
                             brilho: l.atual === "trash:" || mlx.containsMouse ? 0.35 : 0.08
                         }
-                        Text { textFormat: Text.PlainText; x: 30; anchors.verticalCenter: parent.verticalCenter; text: "Trash"; font.family: Tema.fTexto; font.pixelSize: 13; color: sec.modelData.cheia ? Tema.alerta : Tema.texto }
-                        Text { textFormat: Text.PlainText; anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; text: sec.modelData.quantidade || 0; font.family: Tema.fMono; font.pixelSize: 11; color: sec.modelData.cheia ? Tema.alerta : Tema.texto3 }
+                        Text { textFormat: Text.PlainText; x: 30; anchors.verticalCenter: parent.verticalCenter; text: "Trash"; font: Tema.nome(13); color: sec.modelData.cheia ? Tema.alerta : Tema.texto }
+                        Text { textFormat: Text.PlainText; anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; text: sec.modelData.quantidade || 0; font: Tema.numero(11); color: sec.modelData.cheia ? Tema.alerta : Tema.texto3 }
                         MouseArea {
                             id: mlx; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton; cursorShape: Qt.PointingHandCursor
                             onClicked: (e) => { if (e.button === Qt.RightButton) Ds.janela.menuLixeira(mapToItem(null, e.x, e.y)); else arquivos.aba.irPara("trash:") }
                         }
                         DropArea { id: soltaLx; anchors.fill: parent; keys: ["text/uri-list"]; onDropped: (d) => Ds.janela.soltarNaLixeira(d) }
-                        Text { textFormat: Text.PlainText; visible: soltaLx.containsDrag; anchors.right: parent.right; anchors.rightMargin: 28; anchors.verticalCenter: parent.verticalCenter; text: Ds.t("soltar.lixeira"); font.family: Tema.fMono; font.pixelSize: 9; font.bold: true; color: Tema.alerta }
+                        Text { textFormat: Text.PlainText; visible: soltaLx.containsDrag; anchors.right: parent.right; anchors.rightMargin: 28; anchors.verticalCenter: parent.verticalCenter; text: Ds.t("soltar.lixeira"); font: Tema.numero(9, { bold: true }); color: Tema.alerta }
                     }
                     Repeater {
                         model: sec.modelData.itens || []
@@ -103,15 +103,16 @@ Item {
                             width: sec.width; height: ehDisp ? 42 : 24
                             opacity: montado ? 1 : 0.55
                             Rectangle {
-                                anchors.fill: parent; color: alvo.sobre ? Tema.alfa(Tema.destaque, 0.3) : it.sel ? Tema.selecao : (mi.containsMouse ? Tema.hover : "transparent")
+                                anchors.fill: parent; radius: Tema.rounded(0, 7); color: alvo.sobre ? Tema.alfa(Tema.destaque, 0.3) : it.sel ? Tema.selecao : (mi.containsMouse ? Tema.hover : "transparent")
                                 Behavior on color { ColorAnimation { duration: Tema.rapido } }
                             }
                             Rectangle {
                                 anchors.verticalCenter: parent.verticalCenter
+                                opacity: Tema.marks
                                 width: 3; height: it.sel ? parent.height : 0; color: Tema.destaque
                                 Behavior on height { NumberAnimation { duration: Tema.padrao; easing.type: Easing.OutCubic } }
                             }
-                            Rectangle { anchors.fill: parent; color: "transparent"; border.width: 2; border.color: Tema.secundaria; z: 2
+                            Rectangle { anchors.fill: parent; radius: Tema.rounded(0, 7); color: "transparent"; border.width: 2; border.color: Tema.secundaria; z: 2
                                         visible: l.focado && !!l.plano[l.cursor] && l.plano[l.cursor].chave === l.chaveDe(sec.modelData.secao, it.modelData) }
                             Icone {
                                 x: 8; y: 4; width: 16; height: 16
@@ -127,8 +128,8 @@ Item {
                             Text {
                                 textFormat: Text.PlainText
                                 x: 30; y: 3; width: parent.width - 36
-                                text: it.modelData.nome; elide: Text.ElideRight
-                                font.family: Tema.fTexto; font.pixelSize: 13
+                                text: it.modelData.nome === "HOME" ? Tema.dito("HOME") : it.modelData.nome; elide: Text.ElideRight
+                                font: Tema.nome(13)
                                 color: it.sel ? Tema.texto : Tema.texto2
                             }
                             Text {
@@ -136,7 +137,7 @@ Item {
                                 visible: it.ehDisp
                                 x: 30; y: 19; width: parent.width - 36; elide: Text.ElideRight
                                 text: it.montado ? [it.modelData.livreTexto ? Ds.t("local.livre", { v: it.modelData.livreTexto }) : "", it.modelData.sistema].filter(Boolean).join(" · ") : Ds.t("local.naoMontado")
-                                font.family: Tema.fMono; font.pixelSize: 11; color: Tema.texto2
+                                font: Tema.numero(11); color: Tema.texto2
                             }
                             BarraSegmentada {
                                 visible: it.ehDisp && it.montado

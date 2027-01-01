@@ -46,7 +46,7 @@ Modal {
         id: caption
         property string option: ""
         textFormat: Text.PlainText
-        font.family: Tema.fTexto; font.pixelSize: 13; color: Tema.texto
+        font: Tema.nome(13); color: Tema.texto
         height: 32; width: 116; verticalAlignment: Text.AlignVCenter
         Text {
             visible: caption.option && Object.keys(arquivos.theme.local || {}).includes(caption.option)
@@ -66,13 +66,13 @@ Modal {
         Column {
             spacing: 8; width: 294
             Rectangle {
-                width: parent.width; height: 34; radius: 5
+                width: parent.width; height: 34; radius: Tema.rounded(5, 10)
                 color: Tema.entrada; border.color: search.activeFocus ? Tema.destaque : Tema.linhaMarca
                 TextInput {
                     id: search
                     x: 10; width: parent.width - 20; anchors.verticalCenter: parent.verticalCenter
                     clip: true; selectByMouse: true; color: Tema.texto
-                    font.family: Tema.fTexto; font.pixelSize: 13
+                    font: Tema.nome(13)
                     Accessible.name: "Find an installed icon theme"
                     onTextChanged: list.currentIndex = 0
                     Keys.onDownPressed: list.incrementCurrentIndex()
@@ -88,18 +88,18 @@ Modal {
                     anchors.fill: parent; clip: true; boundsBehavior: Flickable.StopAtBounds
                     model: sheet.shown
                     highlightMoveDuration: Tema.rapido
-                    highlight: Rectangle { color: Tema.selecao; radius: 4 }
+                    highlight: Rectangle { color: Tema.selecao; radius: Tema.rounded(4, 8) }
                     delegate: Rectangle {
                         id: row
                         required property string modelData
                         required property int index
-                        width: list.width - 12; height: 33; radius: 4
+                        width: list.width - 12; height: 33; radius: Tema.rounded(4, 8)
                         readonly property bool chosen: modelData === sheet.selected
                         color: hover.hovered ? Tema.hover : "transparent"
                         Text {
                             x: 10; width: row.width - 38; anchors.verticalCenter: parent.verticalCenter
                             text: sheet.label(row.modelData); textFormat: Text.PlainText; elide: Text.ElideMiddle
-                            font.family: Tema.fTexto; font.pixelSize: 13; color: row.chosen ? Tema.destaque : Tema.texto
+                            font: Tema.nome(13); color: row.chosen ? Tema.destaque : Tema.texto
                         }
                         Text { visible: row.chosen; anchors.right: parent.right; anchors.rightMargin: 11; anchors.verticalCenter: parent.verticalCenter; text: "✓"; color: Tema.destaque }
                         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
@@ -118,7 +118,7 @@ Modal {
         Column {
             width: parent.width - 316; spacing: 10
             Rectangle {
-                width: parent.width; height: 86; radius: 7
+                width: parent.width; height: 86; radius: Tema.rounded(7, 13)
                 color: Tema.entrada; border.color: Tema.linhaMarca
                 Row {
                     anchors.centerIn: parent; spacing: 18
@@ -135,15 +135,15 @@ Modal {
             }
             Row {
                 Caption { text: "Files"; option: "fileStyle" }
-                SettingsChoice { option: "fileStyle"; labels: ["Hologram", "Original colors"]; values: ["holo", "native"]; unit: 164 }
+                SettingsChoice { option: "fileStyle"; labels: ["Theme", "Original colors"]; values: ["holo", "native"]; unit: 164 }
             }
             Row {
                 Caption { text: "Folders"; option: "folderStyle" }
-                SettingsChoice { option: "folderStyle"; labels: ["Hologram", "Original colors"]; values: ["holo", "native"]; unit: 164 }
+                SettingsChoice { option: "folderStyle"; labels: ["Theme", "Original colors"]; values: ["holo", "native"]; unit: 164 }
             }
             Row {
                 Caption { text: "Thumbnails"; option: "thumbnails" }
-                SettingsChoice { option: "thumbnails"; labels: ["Original", "Hologram", "Icons only"]; values: ["color", "holo", "icons"]; unit: 109 }
+                SettingsChoice { option: "thumbnails"; labels: ["Original", "Theme", "Icons only"]; values: ["color", "holo", "icons"]; unit: 109 }
             }
             Row {
                 Caption { text: "Scroll speed" }
@@ -153,7 +153,7 @@ Modal {
             }
             Text {
                 text: "Adjusts mouse wheel and touchpad distance. Ctrl+wheel zooms."
-                textFormat: Text.PlainText; font.family: Tema.fTexto; font.pixelSize: 12; color: Tema.texto2
+                textFormat: Text.PlainText; font: Tema.nome(12); color: Tema.texto2
             }
         }
     }

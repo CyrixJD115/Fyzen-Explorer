@@ -61,7 +61,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 function tm(ms) { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") }
                 text: tm(player.position) + " / " + tm(player.duration)
-                font.family: Tema.fMono; font.pixelSize: 11; color: Tema.texto2
+                font: Tema.numero(11); color: Tema.texto2
             }
         }
         BarraSegmentada {
@@ -75,7 +75,7 @@ Item {
             textFormat: Text.PlainText
             anchors.right: barraVol.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
             text: "🔈 " + Math.round(som.volume * 100) + "%"
-            font.family: Tema.fMono; font.pixelSize: 11; color: Tema.texto2
+            font: Tema.numero(11); color: Tema.texto2
         }
         BarraSegmentada {
             id: barraVol
@@ -89,6 +89,6 @@ Item {
         textFormat: Text.PlainText
         visible: (m.modal.pv.tipo === "video" || m.modal.pv.tipo === "audio") && player.error !== MediaPlayer.NoError
         anchors.centerIn: parent
-        text: player.errorString; font.family: Tema.fTexto; font.pixelSize: 13; color: Tema.alerta
+        text: player.errorString; font: Tema.nome(13); color: Tema.alerta
     }
 }

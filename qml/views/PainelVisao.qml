@@ -27,6 +27,7 @@ FocusScope {
     DenFrame {
         tone: pv.moldura
         focusLight: pv.ativo ? (pv.dividido ? 1 : 0.55) : 0
+        chosen: pv.ativo && pv.dividido || arquivos.admin
     }
     Chanfro {
         visible: !Tema.desktop
@@ -36,36 +37,44 @@ FocusScope {
         borda: Tema.alfa(arquivos.admin ? pv.moldura : pv.dividido && pv.ativo ? Tema.secundaria : Tema.destaque, areaFoco.activeFocus || (pv.dividido && pv.ativo) ? 0.65 : 0.3)
         espessura: pv.dividido && pv.ativo ? 2 : 1
     }
+    // What stands above the files: codes at the futuristic end, and otherwise
+    // only what there is to say. With nothing to say there is no line for it.
+    readonly property bool diz: arquivos.admin || dividido || arquivos.zoom !== 100 || (!!aba && (aba.filtro !== "" || aba.modoBusca))
+    readonly property bool ajuda: !!aba && !aba.modoBusca && width > 760 && ativo && Tema.place >= 25
+    property real faixa: diz || ajuda || !Tema.desktop || Tema.codes ? 1 : 0
+    Behavior on faixa { enabled: Tema.paletteReady; NumberAnimation { duration: Tema.padrao; easing.type: Easing.OutCubic } }
     Row {
+        visible: pv.faixa > 0
+        opacity: pv.faixa
         x: 16; y: 8
         width: Math.max(0, pv.width - 32 - (help.visible ? help.width + 10 : 0))
         height: 15
         clip: Tema.desktop
         spacing: 12
         Codigo { visible: pv.dividido; text: (pv.lado === "esquerdo" ? "◧ " : "◨ ") + Ds.t("div." + pv.lado); tamanho: 9; color: pv.ativo ? Tema.secundaria : Tema.texto3 }
-        Codigo { text: arquivos.admin ? "ADMIN MODE // ROOT" : "MODEL LINE"; tamanho: 9; color: arquivos.admin ? pv.moldura : Tema.destaque }
-        Codigo { text: pv.aba ? pv.aba.codigo.slice(2) + "A" : ""; tamanho: 9; color: Tema.destaque }
-        Codigo { visible: pv.dividido && !!pv.aba; text: pv.aba ? pv.aba.titulo : ""; tamanho: 9; color: Tema.texto2 }
-        Codigo { visible: !!pv.aba && pv.aba.filtro !== ""; text: "FILTER // " + (pv.aba ? pv.aba.filtro : ""); tamanho: 9; color: Tema.secundaria }
+        Codigo { visible: arquivos.admin || Tema.codes; text: arquivos.admin ? Tema.caps ? "ADMIN MODE // ROOT" : "Admin mode" : "MODEL LINE"; tamanho: 9; color: arquivos.admin ? pv.moldura : Tema.destaque }
+        Codigo { visible: Tema.codes; text: pv.aba ? pv.aba.codigo.slice(2) + "A" : ""; tamanho: 9; color: Tema.destaque }
+        Codigo { visible: pv.dividido && !!pv.aba; text: !pv.aba ? "" : pv.aba.titulo === "HOME" ? Tema.dito("HOME") : pv.aba.titulo; tamanho: 9; color: Tema.texto2 }
+        Codigo { visible: !!pv.aba && pv.aba.filtro !== ""; text: (Tema.caps ? "FILTER // " : "Filter: ") + (pv.aba ? pv.aba.filtro : ""); tamanho: 9; color: Tema.secundaria }
         Codigo { visible: !!pv.aba && pv.aba.modoBusca; text: Ds.t("busca.resultados", { q: pv.aba ? pv.aba.textoBusca : "", n: pv.aba ? pv.aba.modelo.rowCount() : 0 }) + " · " + Ds.t("busca.sair"); tamanho: 9; color: Tema.secundaria }
-        Codigo { visible: arquivos.zoom !== 100; text: "ZOOM " + arquivos.zoom + "%"; tamanho: 9; color: Tema.texto3 }
+        Codigo { visible: arquivos.zoom !== 100; text: Tema.dito("ZOOM") + " " + arquivos.zoom + "%"; tamanho: 9; color: Tema.texto3 }
     }
     Codigo {
         id: help
         anchors.right: parent.right; anchors.rightMargin: 16; y: 7
-        visible: !!pv.aba && !pv.aba.modoBusca && pv.width > 760 && pv.ativo
+        visible: pv.ajuda
         text: !pv.aba ? "" : pv.aba.qtdSelecionados > 0 && pv.aba.visao !== "pilhas" ? Ds.t("dicas.sel")
               : pv.aba.visao === "pilhas" ? Ds.t("atalhos.pilhas") : pv.aba.visao === "racks" ? Ds.t("dicas.racks") : Ds.t("dicas.lista")
         tamanho: 10; color: Tema.texto2
         elide: Tema.desktop ? Text.ElideRight : Text.ElideLeft
         width: Math.min(implicitWidth, pv.width * (Tema.desktop ? 0.70 : 0.55))
     }
-    Rectangle { x: 16; y: 24; width: parent.width - 32; height: 1; color: Tema.alfa(arquivos.admin ? pv.moldura : Tema.destaque, 0.6) }
+    Rectangle { visible: pv.faixa > 0; opacity: pv.faixa; x: 16; y: 24; width: parent.width - 32; height: 1; color: arquivos.admin ? Tema.alfa(pv.moldura, 0.6) : Tema.lit(Tema.destaque, 0.6) }
 
     Item {
         id: faixaLixo
         visible: !!pv.aba && pv.aba.ehLixeira
-        x: 12; y: 30; width: parent.width - 24; height: visible ? 34 : 0
+        x: 12; y: 10 + 20 * pv.faixa; width: parent.width - 24; height: visible ? 34 : 0
         Chanfro { anchors.fill: parent; corte: 6; preenchimento: Tema.alfa(Tema.alerta, 0.10); borda: Tema.alfa(Tema.alerta, 0.6) }
         Rotulo { x: 12; anchors.verticalCenter: parent.verticalCenter; text: Ds.t("lix.faixa", { n: pv.nItens }); tamanho: 13; color: Tema.alerta }
         Row {
@@ -78,7 +87,7 @@ FocusScope {
 
     Item {
         id: palco
-        x: 4; y: 28 + (faixaLixo.visible ? faixaLixo.height + 6 : 0)
+        x: 4; y: 8 + 20 * pv.faixa + (faixaLixo.visible ? faixaLixo.height + 6 : 0)
         width: parent.width - 8; height: parent.height - y - 4
         clip: true
         opacity: 0.25 + 0.75 * pv.arrival
@@ -116,21 +125,22 @@ FocusScope {
                 color: pv.aba && pv.aba.erro ? Tema.alerta : Tema.texto2
                 text: pv.aba && pv.aba.erro ? Ds.t("erro.leitura") : pv.aba && pv.aba.filtro ? Ds.t("vazio.filtro", { f: pv.aba.filtro }) : Ds.t("vazio.pasta")
             }
-            Text { textFormat: Text.PlainText; visible: !!pv.aba && !!pv.aba.erro; anchors.horizontalCenter: parent.horizontalCenter; text: pv.aba ? pv.aba.erro : ""; font.family: Tema.fTexto; font.pixelSize: 13; color: Tema.texto2 }
+            Text { textFormat: Text.PlainText; visible: !!pv.aba && !!pv.aba.erro; anchors.horizontalCenter: parent.horizontalCenter; text: pv.aba ? pv.aba.erro : ""; font: Tema.nome(13); color: Tema.texto2 }
             Botao {
                 visible: !!pv.aba && pv.aba.negado && !arquivos.admin
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: Ds.t("admin.abrir"); cor: Tema.alerta; tamanho: 12
                 onClicado: arquivos.setAdmin(true)
             }
-            Text { textFormat: Text.PlainText; visible: !!pv.aba && !pv.aba.erro && !pv.aba.filtro && !pv.aba.ehLixeira && !pv.aba.ehRecentes; anchors.horizontalCenter: parent.horizontalCenter; text: Ds.t("vazio.acoes"); font.family: Tema.fTexto; font.pixelSize: 13; color: Tema.texto2 }
+            Text { textFormat: Text.PlainText; visible: !!pv.aba && !pv.aba.erro && !pv.aba.filtro && !pv.aba.ehLixeira && !pv.aba.ehRecentes; anchors.horizontalCenter: parent.horizontalCenter; text: Ds.t("vazio.acoes"); font: Tema.nome(13); color: Tema.texto2 }
         }
     }
     QuadradosMontagem { visible: !Tema.desktop; progresso: pv.arrival; n: 7 }
     // Trace the active pane once on each view change. This is clipped to the
     // header and stays independent of scrolling and the file model.
     Item {
-        visible: Tema.hologram && Tema.full && wave.running && Tema.reveal !== "fade"
+        visible: Tema.full && Tema.light > 0 && wave.running && Tema.reveal !== "fade"
+        opacity: Tema.light
         x: 16; y: 21; width: parent.width - 32; height: 7; clip: true
         Rectangle {
             y: 2; height: 3; width: parent.width * 0.3

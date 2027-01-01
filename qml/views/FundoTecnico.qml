@@ -9,9 +9,9 @@ Item {
     enabled: false
     Canvas {
         id: grade
-        visible: !Tema.desktop || (Tema.hologram && Tema.frame.grid && !Tema.efeitos)
+        visible: !Tema.desktop || (Tema.grid > 0 && !Tema.efeitos)
         anchors.fill: parent
-        opacity: 0.55
+        opacity: 0.55 * Math.min(1, Tema.grid)
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
         onPaint: {
@@ -31,6 +31,7 @@ Item {
         id: faixa
         width: parent.width; height: 90
         visible: desce.running
+        opacity: Tema.light
         gradient: Gradient {
             GradientStop { position: 0; color: "transparent" }
             GradientStop { position: 0.9; color: Tema.alfa(Tema.secundaria, 0.025) }
@@ -38,10 +39,10 @@ Item {
         }
         NumberAnimation { id: desce; target: faixa; property: "y"; from: -90; to: f.height; duration: Tema.d(1600); easing.type: Easing.InOutSine }
     }
-    function passar() { if (!Tema.reduzir && !Tema.subtle && arquivos.movimento === "completo" && f.visible) desce.restart() }
+    function passar() { if (Tema.light > 0 && !Tema.reduzir && !Tema.subtle && arquivos.movimento === "completo" && f.visible) desce.restart() }
     Timer {
         interval: 25000; repeat: true
-        running: f.visible && !Tema.reduzir && !Tema.subtle && arquivos.movimento === "completo" && Qt.application.state === Qt.ApplicationActive
+        running: f.visible && Tema.light > 0 && !Tema.reduzir && !Tema.subtle && arquivos.movimento === "completo" && Qt.application.state === Qt.ApplicationActive
         onTriggered: f.passar()
     }
 }

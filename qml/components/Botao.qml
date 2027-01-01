@@ -30,15 +30,17 @@ Item {
     Chanfro {
         anchors.fill: parent
         corte: Tema.chanfro
+        luz: b.tipo === "sutil" ? 0 : 0.35 * Tema.soft
         preenchimento: b.tipo === "primario"
             ? (b._press ? Qt.darker(b.cor, 1.25) : b._hover ? Qt.lighter(b.cor, 1.12) : b.cor)
-            : (b._press ? Tema.alfa(b.cor, 0.30) : b._hover ? Tema.alfa(b.cor, 0.12) : (b.tipo === "sutil" ? "transparent" : Tema.alfa(b.cor, 0.04)))
-        borda: b.tipo === "primario" ? b.cor : (b._hover ? b.cor : Tema.alfa(b.cor, b.tipo === "sutil" ? 0.0 : 0.55))
+            : (b._press ? Tema.alfa(b.cor, 0.30) : b._hover ? Tema.alfa(b.cor, 0.12) : (b.tipo === "sutil" ? "transparent" : Tema.alfa(Tema.mistura(Tema.texto, b.cor, Math.min(1, Tema.wire)), 0.04 + 0.04 * Tema.soft)))
+        borda: b.tipo === "primario" ? b.cor : b._hover ? Tema.lit(b.cor, 1) : b.tipo === "sutil" ? Tema.alfa(b.cor, 0) : Tema.lit(b.cor, 0.55)
         Behavior on preenchimento { ColorAnimation { duration: Tema.micro } }
         Behavior on borda { ColorAnimation { duration: Tema.micro } }
     }
     Rectangle {
-        visible: b.tipo === "sutil"
+        visible: b.tipo === "sutil" && opacity > 0
+        opacity: Tema.marks
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 6 }
         height: 1
         color: b._hover ? b.cor : Tema.alfa(b.cor, 0.35)
@@ -69,7 +71,7 @@ Item {
             id: rot
             text: b.text
             tamanho: b.tamanho + 1
-            color: b.tipo === "primario" ? Tema.escuro : (b._hover ? Tema.texto : Tema.mistura(Tema.texto, b.cor, 0.25))
+            color: b.tipo === "primario" ? Tema.escuro : (b._hover ? Tema.texto : Tema.mistura(Tema.texto, b.cor, 0.25 * Math.min(1, Tema.wire)))
             anchors.verticalCenter: parent.verticalCenter
         }
     }

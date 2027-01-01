@@ -17,6 +17,7 @@ Modal {
         renomear: "RENAME", renomearLote: "BATCH RENAME", desfazer: "UNDO"
     })
     codigo: "OP." + (op.id || 0) + " // " + (operationNames[op.tipo] || "CONFLICT")
+    legenda: Tema.dito(operationNames[op.tipo] || "CONFLICT")
     onCancelado: { arquivos.cancelar(op.id); fechar() }
     function pedir(o) { op = o; todos = false; abrir() }
     function resolver(a) { arquivos.resolverConflito(op.id, a, todos); fechar() }
@@ -30,12 +31,12 @@ Modal {
                 required property var modelData
                 required property int index
                 width: (parent.width - 14) / 2; height: 96
-                Chanfro { anchors.fill: parent; corte: 8; preenchimento: Tema.alfa(Tema.fundo, 0.5); borda: Tema.alfa(index ? Tema.alerta : Tema.destaque, 0.5) }
+                Chanfro { anchors.fill: parent; corte: 8; preenchimento: Tema.alfa(Tema.fundo, 0.5); borda: Tema.lit(index ? Tema.alerta : Tema.destaque, 0.5) }
                 Column {
                     x: 12; y: 10; width: parent.width - 24; spacing: 4
                     Rotulo { text: Ds.t(modelData[0]); tamanho: 13; color: index ? Tema.alerta : Tema.destaque }
-                    Text { textFormat: Text.PlainText; width: parent.width; text: modelData[1] || ""; elide: Text.ElideMiddle; font.family: Tema.fTexto; font.pixelSize: 12; color: Tema.texto }
-                    Text { textFormat: Text.PlainText; text: (modelData[2] || "") + " · " + (modelData[3] || ""); font.family: Tema.fMono; font.pixelSize: 11; color: Tema.texto2 }
+                    Text { textFormat: Text.PlainText; width: parent.width; text: modelData[1] || ""; elide: Text.ElideMiddle; font: Tema.nome(12); color: Tema.texto }
+                    Text { textFormat: Text.PlainText; text: (modelData[2] || "") + " · " + (modelData[3] || ""); font: Tema.numero(11); color: Tema.texto2 }
                 }
             }
         }
@@ -47,7 +48,7 @@ Modal {
             Chanfro { anchors.fill: parent; corte: 4; preenchimento: mc.todos ? Tema.destaque : Tema.entrada; borda: mc.todos ? Tema.destaque : Tema.linha }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: mc.todos = !mc.todos }
         }
-        Text { textFormat: Text.PlainText; anchors.verticalCenter: parent.verticalCenter; text: Ds.t("confl.todos"); font.family: Tema.fTexto; font.pixelSize: 13; color: Tema.texto }
+        Text { textFormat: Text.PlainText; anchors.verticalCenter: parent.verticalCenter; text: Ds.t("confl.todos"); font: Tema.nome(13); color: Tema.texto }
     }
     acoes: [
         Botao { text: Ds.t("conf.cancelar"); tipo: "sutil"; onClicado: { arquivos.cancelar(mc.op.id); mc.fechar() } },

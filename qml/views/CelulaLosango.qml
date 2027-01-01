@@ -12,10 +12,11 @@ Item {
         anchors.fill: parent
         corte: Math.min(width, height) * 0.16
         preenchimento: c.aceso ? Tema.alfa(c.cor, 0.3) : Tema.alfa(c.cor, 0.08)
-        borda: Tema.alfa(c.cor, c.aceso ? 1 : 0.5)
+        borda: Tema.lit(c.cor, c.aceso ? 1 : 0.5)
     }
     Item {
         id: l
+        opacity: c.icone === "" ? 0.35 + 0.65 * Math.min(1, Tema.wire) : 1
         readonly property real s: Math.min(c.width, c.height - (c.rotulo ? 16 : 0)) * 0.42
         width: s; height: s
         anchors.horizontalCenter: parent.horizontalCenter
@@ -31,6 +32,6 @@ Item {
         anchors.bottom: parent.bottom; anchors.bottomMargin: 4
         width: parent.width - 8; x: 4; horizontalAlignment: Text.AlignHCenter
         text: c.rotulo; elide: Text.ElideMiddle
-        font.family: Tema.fTexto; font.pixelSize: 10; color: Tema.texto2
+        font: Tema.nome(10); color: Tema.texto2
     }
 }

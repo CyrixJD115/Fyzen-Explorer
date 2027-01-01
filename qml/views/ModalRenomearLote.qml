@@ -101,7 +101,7 @@ Modal {
         }
         Item {
             width: parent.width; height: Math.min(300, Math.max(60, ml.previa.length * 24 + 8))
-            Chanfro { anchors.fill: parent; corte: 6; preenchimento: Tema.alfa(Tema.fundo, 0.5); borda: Tema.alfa(ml.problemas ? Tema.alerta : Tema.destaque, 0.4) }
+            Chanfro { anchors.fill: parent; corte: 6; preenchimento: Tema.alfa(Tema.fundo, 0.5); borda: ml.problemas ? Tema.alfa(Tema.alerta, 0.4) : Tema.lit(Tema.destaque, 0.4) }
             ListView {
                 id: lv
                 Rolagem { parent: lv; anchors.fill: parent; z: 2; alvo: lv; passo: 96; showBar: false }
@@ -115,13 +115,13 @@ Modal {
                     readonly property bool ruim: !!modelData.conflito && modelData.conflito !== "igual"
                     width: lv.width; height: 24
                     Rectangle { anchors.fill: parent; color: parent.ruim ? Tema.alfa(Tema.alerta, 0.14) : index % 2 ? Tema.alfa(Tema.texto, 0.025) : "transparent" }
-                    Text { textFormat: Text.PlainText; x: 8; width: (parent.width - 150) / 2 - 12; anchors.verticalCenter: parent.verticalCenter; text: modelData.nome; elide: Text.ElideMiddle; font.family: Tema.fTexto; font.pixelSize: 12; color: Tema.texto2 }
+                    Text { textFormat: Text.PlainText; x: 8; width: (parent.width - 150) / 2 - 12; anchors.verticalCenter: parent.verticalCenter; text: modelData.nome; elide: Text.ElideMiddle; font: Tema.nome(12); color: Tema.texto2 }
                     Text { textFormat: Text.PlainText; x: (parent.width - 150) / 2; anchors.verticalCenter: parent.verticalCenter; text: "→"; font.pixelSize: 12; color: parent.ruim ? Tema.alerta : Tema.destaque }
                     Text {
                         textFormat: Text.PlainText
                         x: (parent.width - 150) / 2 + 22; width: (parent.width - 150) / 2 - 22; anchors.verticalCenter: parent.verticalCenter
                         text: modelData.novo; elide: Text.ElideMiddle
-                        font.family: Tema.fTexto; font.pixelSize: 12; font.bold: !modelData.conflito
+                        font: Tema.nome(12, { bold: !modelData.conflito })
                         color: parent.ruim ? Tema.alerta : modelData.conflito === "igual" ? Tema.texto3 : Tema.texto
                     }
                     Codigo {

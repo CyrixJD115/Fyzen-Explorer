@@ -9,7 +9,8 @@ Item {
     property real passo: 4
     anchors.fill: parent
     enabled: false
-    readonly property bool completo: !Tema.reduzir && !Tema.subtle && arquivos.movimento === "completo"
+    opacity: Tema.light
+    readonly property bool completo: Tema.light > 0 && !Tema.reduzir && !Tema.subtle && arquivos.movimento === "completo"
     visible: ligado && completo
     Repeater {
         model: l.visible ? Math.floor(l.height / l.passo) : 0

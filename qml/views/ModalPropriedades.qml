@@ -47,20 +47,20 @@ Modal {
         property string titulo: ""
         default property alias conteudo: cc.data
         width: parent.width; height: cc.implicitHeight + 40
-        Chanfro { anchors.fill: parent; corte: 8; preenchimento: Tema.alfa(Tema.fundo, 0.45); borda: Tema.alfa(Tema.destaque, 0.35) }
-        Rotulo { x: 12; y: 8; text: bl.titulo; tamanho: 13; color: Tema.destaque }
-        Rectangle { x: 12; y: 28; width: 40; height: 1; color: Tema.destaque }
+        Chanfro { anchors.fill: parent; corte: 8; preenchimento: Tema.alfa(Tema.fundo, 0.45); borda: Tema.lit(Tema.destaque, 0.35) }
+        Rotulo { x: 12; y: 8; text: bl.titulo; tamanho: 13; color: Tema.wire < 0.5 ? Tema.texto : Tema.destaque }
+        Rectangle { x: 12; y: 28; width: 40; height: 1; opacity: Tema.marks; color: Tema.destaque }
         Column { id: cc; x: 12; y: 34; width: parent.width - 24; spacing: 4 }
     }
     component Par: Item {
         property string r: ""
         property string v: ""
         width: parent.width; height: Math.max(16, tv.implicitHeight)
-        Text { textFormat: Text.PlainText; width: 110; text: parent.r; font.family: Tema.fMono; font.pixelSize: 10; color: Tema.texto3 }
-        Text { textFormat: Text.PlainText; id: tv; x: 114; width: parent.width - 114; text: parent.v; wrapMode: Text.WrapAnywhere; font.family: Tema.fTexto; font.pixelSize: 12; color: Tema.texto }
+        Text { textFormat: Text.PlainText; width: 110; text: parent.r; font: Tema.numero(10); color: Tema.texto3 }
+        Text { textFormat: Text.PlainText; id: tv; x: 114; width: parent.width - 114; text: parent.v; wrapMode: Text.WrapAnywhere; font: Tema.nome(12); color: Tema.texto }
     }
 
-    Text { textFormat: Text.PlainText; visible: !mpr.p; text: Ds.t("prop.lendo"); font.family: Tema.fMono; font.pixelSize: 12; color: Tema.secundaria }
+    Text { textFormat: Text.PlainText; visible: !mpr.p; text: Ds.t("prop.lendo"); font: Tema.numero(12); color: Tema.secundaria }
 
     Row {
         visible: !!mpr.p
@@ -73,13 +73,13 @@ Modal {
                 titulo: Ds.t("prop.geral")
                 Item {
                     width: parent.width; height: 26
-                    Text { textFormat: Text.PlainText; width: 110; anchors.verticalCenter: parent.verticalCenter; text: Ds.t("prop.nome"); font.family: Tema.fMono; font.pixelSize: 10; color: Tema.texto3 }
-                    Rectangle { x: 114; width: parent.width - 114; height: 24; color: Tema.entrada; border.color: nome.activeFocus ? Tema.secundaria : Tema.linha }
+                    Text { textFormat: Text.PlainText; width: 110; anchors.verticalCenter: parent.verticalCenter; text: Ds.t("prop.nome"); font: Tema.numero(10); color: Tema.texto3 }
+                    Rectangle { x: 114; width: parent.width - 114; height: 24; radius: Tema.rounded(0, 7); color: Tema.entrada; border.color: nome.activeFocus ? Tema.secundaria : Tema.linha }
                     TextInput {
                         id: nome
                         x: 120; width: parent.width - 126; height: 24
                         verticalAlignment: TextInput.AlignVCenter
-                        font.family: Tema.fTexto; font.pixelSize: 13; color: Tema.texto
+                        font: Tema.nome(13); color: Tema.texto
                         clip: true; selectByMouse: true
                         onAccepted: if (mpr.p && text !== mpr.p.nome) {
                             const e = arquivos.renomear(mpr.caminho, text)
@@ -92,7 +92,7 @@ Modal {
                 Par { r: Ds.t("prop.local"); v: mpr.p ? Ds.comoVisto(mpr.p.local || mpr.p.pastaPai) : "" }
                 Par { r: Ds.t("prop.tamanho"); v: mpr.p ? (mpr.p.tamanhoRecursivoTexto || mpr.p.tamanhoTexto) : "" }
                 Par { visible: !!mpr.p && !!mpr.p.conteudo; r: Ds.t("prop.conteudo"); v: mpr.p ? (mpr.p.conteudo || "") : "" }
-                Par { r: "FILE_ID"; v: mpr.p ? mpr.p.codigo : "" }
+                Par { visible: Tema.place >= 38; r: "FILE_ID"; v: mpr.p ? mpr.p.codigo : "" }
             }
             Bloco2 {
                 id: aplicativo
@@ -153,14 +153,15 @@ Modal {
                                 textFormat: Text.PlainText
                                 visible: parent.col === 0; anchors.verticalCenter: parent.verticalCenter
                                 text: Ds.t(["prop.dono", "prop.grupo", "prop.outros"][parent.lin]) + (parent.lin === 0 && mpr.p ? " · " + (mpr.p.dono || "") : parent.lin === 1 && mpr.p ? " · " + (mpr.p.grupoDono || "") : "")
-                                font.family: Tema.fMono; font.pixelSize: 10; color: Tema.texto2
+                                width: 76; elide: Text.ElideRight
+                                font: Tema.numero(10); color: Tema.texto2
                             }
                             Item {
                                 visible: parent.col > 0
                                 readonly property int k: parent.lin * 3 + parent.col - 1
                                 width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter
                                 Chanfro { anchors.fill: parent; corte: 4; preenchimento: mpr.bits[parent.k] === true ? Tema.destaque : Tema.entrada; borda: mpr.bits[parent.k] === true ? Tema.destaque : Tema.linha }
-                                Text { textFormat: Text.PlainText; anchors.centerIn: parent; visible: mpr.bits[parent.k] === true; text: "rwx"[Math.max(0, parent.k) % 3]; font.family: Tema.fMono; font.pixelSize: 10; font.bold: true; color: Tema.escuro }
+                                Text { textFormat: Text.PlainText; anchors.centerIn: parent; visible: mpr.bits[parent.k] === true; text: "rwx"[Math.max(0, parent.k) % 3]; font: Tema.numero(10, { bold: true }); color: Tema.escuro }
                                 MouseArea { anchors.fill: parent; anchors.margins: -3; cursorShape: Qt.PointingHandCursor; onClicked: { let b = mpr.bits.slice(); b[parent.k] = !b[parent.k]; mpr.bits = b } }
                             }
                         }
@@ -182,7 +183,7 @@ Modal {
                 Row {
                     spacing: 10
                     // The octal mode, what applies it, and whose the file is.
-                    Text { visible: !Ds.windows; textFormat: Text.PlainText; anchors.verticalCenter: parent.verticalCenter; text: mpr.octal; font.family: Tema.fMono; font.pixelSize: 13; color: Tema.secundaria }
+                    Text { visible: !Ds.windows; textFormat: Text.PlainText; anchors.verticalCenter: parent.verticalCenter; text: mpr.octal; font: Tema.numero(13); color: Tema.secundaria }
                     Botao {
                         text: Ds.t("prop.aplicar"); tamanho: 11
                         tipo: mpr.p && mpr.octal !== mpr.p.modo ? "primario" : "secundario"

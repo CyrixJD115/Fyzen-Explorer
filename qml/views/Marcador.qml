@@ -15,6 +15,6 @@ Row {
         Chanfro { anchors.fill: parent; corte: 4; preenchimento: mk.marcado ? Tema.destaque : Tema.entrada; borda: mk.marcado ? Tema.destaque : Tema.linha }
         Text { textFormat: Text.PlainText; anchors.centerIn: parent; visible: mk.marcado; text: "✓"; font.pixelSize: 12; font.bold: true; color: Tema.escuro }
     }
-    Text { textFormat: Text.PlainText; anchors.verticalCenter: parent.verticalCenter; text: mk.texto; font.family: Tema.fTexto; font.pixelSize: 13; color: Tema.texto }
+    Text { textFormat: Text.PlainText; anchors.verticalCenter: parent.verticalCenter; text: mk.texto; font: Tema.nome(13); color: Tema.texto }
     TapHandler { enabled: mk.habilitado; onTapped: { mk.marcado = !mk.marcado; mk.alternado(mk.marcado) } }
 }

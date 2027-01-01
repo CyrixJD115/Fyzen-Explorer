@@ -13,7 +13,7 @@ Text {
         return (h & 0xFFFF).toString(16).toUpperCase().padStart(4, "0") + "·" + String((h >>> 16) % 100).padStart(2, "0")
     }
     text: prefixo + " " + valor
-    font.family: Tema.fMono; font.pixelSize: 10
+    font: Tema.numero(10)
     color: Tema.texto3
     Timer {
         interval: c.intervalo; repeat: true

@@ -25,13 +25,13 @@ Modal {
             width: queue.width; height: 62
             readonly property bool vivo: ["fila", "contando", "rodando", "conflito"].indexOf(modelData.estado) >= 0
             readonly property color cor: modelData.estado === "erro" || modelData.estado === "conflito" ? Tema.alerta : modelData.estado === "ok" ? Tema.texto2 : Tema.destaque
-            Chanfro { anchors.fill: parent; corte: 6; preenchimento: Tema.alfa(Tema.fundo, 0.45); borda: Tema.alfa(parent.cor, 0.5) }
+            Chanfro { anchors.fill: parent; corte: 6; preenchimento: Tema.alfa(Tema.fundo, 0.45); borda: Tema.lit(parent.cor, 0.5) }
             Column {
                 x: 12; y: 8; width: parent.width - 130; spacing: 5
                 Row {
                     spacing: 10
                     Rotulo { width: Math.min(implicitWidth, queue.width - 340); elide: Text.ElideMiddle; text: modelData.rotulo; tamanho: 13; color: parent.parent.parent.cor }
-                    Codigo { anchors.verticalCenter: parent.verticalCenter; text: "OP." + modelData.id + " · " + Ds.t("op." + modelData.estado); tamanho: 9 }
+                    Codigo { anchors.verticalCenter: parent.verticalCenter; text: (Tema.caps ? "OP." + modelData.id + " · " : "") + Ds.t("op." + modelData.estado); tamanho: 9 }
                 }
                 BarraSegmentada {
                     width: parent.width; height: 8
@@ -43,7 +43,7 @@ Modal {
                     textFormat: Text.PlainText
                     width: parent.width; elide: Text.ElideMiddle
                     text: modelData.erro ? modelData.erro : [modelData.atual, modelData.bytesTexto, modelData.velocidade].filter(x => !!x).join(" · ")
-                    font.family: Tema.fTexto; font.pixelSize: 11; color: modelData.erro ? Tema.alerta : Tema.texto2
+                    font: Tema.nome(11); color: modelData.erro ? Tema.alerta : Tema.texto2
                 }
             }
             Botao {

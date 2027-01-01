@@ -85,6 +85,7 @@ copyright © 2026 Rafael Neves, under [GPL-3.0-or-later](LICENSE). The port
 reuses and modifies its QML views, English text, palette values and shortcuts.
 It replaces the Python backend with Rust and Qt, adds Den integration and
 adapts the window to Mirai’s holographic style. Corporation logos are
-excluded. The bundled Orbitron and Rajdhani fonts retain their respective
-SIL Open Font Licenses for [Orbitron](assets/fonts/OFL-Orbitron.txt) and
-[Rajdhani](assets/fonts/OFL-Rajdhani.txt).
+excluded. The bundled fonts retain their respective SIL Open Font Licenses:
+[Orbitron](assets/fonts/OFL-Orbitron.txt),
+[Rajdhani](assets/fonts/OFL-Rajdhani.txt) and
+[Space Grotesk](assets/fonts/OFL-SpaceGrotesk.txt).

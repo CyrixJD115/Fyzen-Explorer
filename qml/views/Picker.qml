@@ -160,7 +160,9 @@ Window {
     Shortcut { sequence: "Escape"; onActivated: picker.dismissDialog() }
 
     component Caption: Text {
-        textFormat: Text.PlainText; font.family: Tema.fTexto; font.pixelSize: 13
+        property int tamanho: 13
+        property bool forte: false
+        textFormat: Text.PlainText; font: Tema.nome(tamanho, { weight: !forte ? Font.Normal : Tema.fTexto === Tema.sans ? Font.Medium : Font.Bold })
         verticalAlignment: Text.AlignVCenter; color: Tema.texto; elide: Text.ElideRight
     }
     component Tool: Botao {
@@ -175,15 +177,15 @@ Window {
         Row {
             x: 14; y: 13; spacing: 14
             Text {
-                text: "FYZEN"; font.family: Tema.fIdentidade; font.bold: true; font.letterSpacing: 2
-                font.pixelSize: 14; color: Tema.destaque; height: 21; verticalAlignment: Text.AlignVCenter
+                text: Tema.fIdentidade === Tema.sans ? "Fyzen" : "FYZEN"; font: Tema.marca(14, 2)
+                color: Tema.destaque; height: 21; verticalAlignment: Text.AlignVCenter
             }
             Rectangle { color: Tema.linhaMarca; width: 1; height: 20 }
-            Caption { text: picker.title; width: picker.width - 388; height: 21; font.pixelSize: 15; font.bold: true }
+            Caption { text: picker.title; width: picker.width - 388; height: 21; tamanho: 15; forte: true }
         }
         Codigo {
             anchors.right: parent.right; anchors.rightMargin: 14; y: 15
-            text: picker.options.appId || (picker.options.directory ? "FOLDERS" : picker.saving ? "SAVE" : picker.options.multiple ? "MULTIPLE FILES" : "OPEN")
+            text: picker.options.appId || Tema.dito(picker.options.directory ? "FOLDERS" : picker.saving ? "SAVE" : picker.options.multiple ? "MULTIPLE FILES" : "OPEN")
             width: 228; horizontalAlignment: Text.AlignRight; elide: Text.ElideLeft; tamanho: 11; color: Tema.secundaria
         }
         Rectangle { y: 42; width: parent.width; height: 1; color: Tema.linhaMarca }
@@ -210,8 +212,9 @@ Window {
             id: body; x: 12; y: 98; width: parent.width - 24; height: footer.y - y - 11
             Rectangle {
                 id: sidebar; width: Math.min(190, parent.width * 0.22); height: parent.height
+                radius: Tema.rounded(0, 10)
                 color: Tema.alfa(Tema.painel, 0.65); border.color: Tema.linha
-                Rotulo { x: 10; y: 8; tamanho: 12; text: "Places"; color: Tema.destaque }
+                Rotulo { x: 10; y: 8; tamanho: 12; text: "Places"; color: Tema.sign(Tema.destaque) }
                 ListView {
                     id: placesList; x: 4; y: 32; width: parent.width - 8; height: parent.height - y - 4
                     clip: true; boundsBehavior: Flickable.StopAtBounds; model: picker.places
@@ -219,7 +222,7 @@ Window {
                         id: place
                         required property var modelData
                         readonly property bool current: modelData.path === picker.folder
-                        width: placesList.width; height: 35
+                        width: placesList.width; height: 35; radius: Tema.rounded(0, 7)
                         color: current ? Tema.selecao : placeHit.containsMouse ? Tema.hover : "transparent"
                         Icone {
                             x: 8; y: 8; width: 19; height: 19; folder: true
@@ -248,7 +251,7 @@ Window {
             id: footer; x: 12; width: parent.width - 24
             anchors.bottom: parent.bottom; anchors.bottomMargin: 14; height: 74
             Caption {
-                width: parent.width - 164; height: 24; font.pixelSize: 12
+                width: parent.width - 164; height: 24; tamanho: 12
                 color: picker.message ? Tema.alerta : Tema.texto2
                 text: picker.message || (picker.loading ? "Reading folder…"
                     : picker.batch ? picker.options.files.length + " files   ·   " + picker.options.files.join(", ")
@@ -298,7 +301,7 @@ Window {
         id: overwrite; titulo: "Replace file?"; codigo: "SAVE"; cor: Tema.alerta; focoInicial: "accept"
         onCancelado: picker.dismissDialog()
         Caption {
-            width: parent.width; text: picker.pending[0] || ""; elide: Text.ElideMiddle; font.bold: true
+            width: parent.width; text: picker.pending[0] || ""; elide: Text.ElideMiddle; forte: true
         }
         Caption { width: parent.width; text: "Saving will replace the existing file." }
         acoes: [

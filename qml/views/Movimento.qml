@@ -25,8 +25,8 @@ Item {
     readonly property bool cheio: !Tema.reduzir && !Tema.subtle && arquivos.movimento === "completo"
     readonly property bool parado: Tema.reduzir || arquivos.movimento === "minimo"
     readonly property bool ativo: relogio.running
-    readonly property int tempoEscrita: Tema.d(!cheio ? 160 : Tema.hologram ? 1150 : 380)
-    readonly property int tempoQueda: Tema.d(!cheio ? 140 : Tema.hologram ? 850 : 320)
+    readonly property int tempoEscrita: Tema.d(!cheio ? 160 : 380 + 770 * Tema.light)
+    readonly property int tempoQueda: Tema.d(!cheio ? 140 : 320 + 530 * Tema.light)
     readonly property int tempoPasso: Tema.d(cheio ? 420 : 140)
     property real agora: 0
     // Files that are gone but still breaking up. Rows by key in mortos.

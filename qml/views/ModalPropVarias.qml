@@ -19,8 +19,8 @@ Modal {
         property string r: ""
         property string v: ""
         width: parent.width; height: Math.max(18, tv.implicitHeight)
-        Text { textFormat: Text.PlainText; width: 120; text: parent.r; font.family: Tema.fMono; font.pixelSize: 10; color: Tema.texto3 }
-        Text { textFormat: Text.PlainText; id: tv; x: 124; width: parent.width - 124; text: parent.v; wrapMode: Text.WrapAnywhere; font.family: Tema.fTexto; font.pixelSize: 12; color: parent.v === Ds.t("pv.misto") ? Tema.texto3 : Tema.texto }
+        Text { textFormat: Text.PlainText; width: 120; text: parent.r; font: Tema.numero(10); color: Tema.texto3 }
+        Text { textFormat: Text.PlainText; id: tv; x: 124; width: parent.width - 124; text: parent.v; wrapMode: Text.WrapAnywhere; font: Tema.nome(12); color: parent.v === Ds.t("pv.misto") ? Tema.texto3 : Tema.texto }
     }
     Row {
         width: parent.width; spacing: 16
@@ -30,7 +30,7 @@ Modal {
             Par { r: Ds.t("pv.itens"); v: mv.p ? Ds.t("pv.contagem", { a: mv.p.arquivos, p: mv.p.pastas }) : "…" }
             Par { r: Ds.t("prop.tamanho"); v: mv.p ? mv.p.tamanhoTexto : Ds.t("prop.lendo") }
             Par { r: Ds.t("prop.tipo"); v: mv.val("mime") }
-            Par { r: "MODE"; v: mv.val("modo") }
+            Par { r: Tema.dito("MODE"); v: mv.val("modo") }
             Par { r: Ds.t("prop.dono"); v: mv.val("dono") }
             Par { r: Ds.t("prop.grupo"); v: mv.val("grupoDono") }
             Item { width: 1; height: 6 }

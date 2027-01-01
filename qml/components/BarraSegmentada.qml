@@ -20,8 +20,11 @@ Item {
         onTriggered: b._cabeca = (b._cabeca + 1) % (b.n + 8)
     }
 
+    Trilho { anchors.fill: parent; valor: b.valor; indeterminado: b.indeterminado; cor: b.cor }
     Row {
         anchors.fill: parent
+        opacity: Tema.marks
+        visible: opacity > 0
         spacing: b.vao
         Repeater {
             model: b.n

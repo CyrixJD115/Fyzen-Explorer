@@ -8,10 +8,10 @@ Item {
     property Item area: null
     property real topo: 0
     readonly property var dado: pilha ? pilha.painel(pilha.destacado) : null
-    readonly property bool calmo: Tema.reduzir || Tema.subtle || arquivos.movimento === "minimo"
+    readonly property bool calmo: Tema.light < 0.4 || Tema.reduzir || Tema.subtle || arquivos.movimento === "minimo"
     readonly property string nome: !dado ? "" : dado.mais ? Ds.t("dica.mais", { n: dado.mais }) : dado.nome
     readonly property string linha2: !dado ? "" : dado.mais ? Ds.t("dica.abreMae")
-        : (dado.raiz ? Ds.t("dica.raiz") + " · " : "") + Ds.t("dica.itens", { n: dado.itens < 0 ? "…" : dado.itens }) + " · " + (dado.codigo || Ds.hexDe(dado.caminho))
+        : (dado.raiz ? Ds.t("dica.raiz") + " · " : "") + Ds.t("dica.itens", { n: dado.itens < 0 ? "…" : dado.itens }) + (Tema.codes ? " · " + (dado.codigo || Ds.hexDe(dado.caminho)) : "")
     readonly property var ponto: pilha && area && dado ? pilha.mapToItem(area, pilha.topoDe(pilha.destacado)) : Qt.point(0, 0)
 
     width: Math.min(260, Math.max(130, Math.max(tNome.implicitWidth, tL2.implicitWidth) + 26))
@@ -57,16 +57,16 @@ Item {
         anchors.fill: parent
         corte: 8
         preenchimento: Tema.alfa(Tema.fundo, 0.94)
-        borda: Tema.alfa(d.pilha ? d.pilha.cor : Tema.destaque, 0.9)
+        borda: Tema.lit(d.pilha ? d.pilha.cor : Tema.destaque, 0.9)
     }
-    Rectangle { x: 0; y: 8; width: 3; height: parent.height - 16; color: d.pilha ? d.pilha.cor : Tema.destaque }
+    Rectangle { opacity: Tema.marks; x: 0; y: 8; width: 3; height: parent.height - 16; color: d.pilha ? d.pilha.cor : Tema.destaque }
     Text {
         textFormat: Text.PlainText
         id: tNome
         x: 12; y: 6; width: parent.width - 22
         text: d.mostrado
         elide: Text.ElideRight
-        font.family: Tema.fTexto; font.pixelSize: 13
+        font: Tema.nome(13)
         color: Tema.texto
     }
     Codigo {

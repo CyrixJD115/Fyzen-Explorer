@@ -41,7 +41,7 @@ DropArea {
             id: tA
             anchors.centerIn: parent
             text: Ds.t("soltar." + (a.acao || "menu"))
-            font.family: Tema.fMono; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1
+            font: Tema.numero(10, { bold: true, letterSpacing: 1 })
             color: Tema.escuro
         }
     }

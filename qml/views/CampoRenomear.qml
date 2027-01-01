@@ -12,6 +12,7 @@ Loader {
     visible: ativo
     sourceComponent: Rectangle {
         color: Tema.entrada
+        radius: Tema.rounded(0, 6)
         border.color: Tema.secundaria; border.width: 1
         TextInput {
             id: campo
@@ -19,7 +20,7 @@ Loader {
             anchors.fill: parent; anchors.leftMargin: 4; anchors.rightMargin: 4
             verticalAlignment: TextInput.AlignVCenter
             horizontalAlignment: contentWidth < width ? c.alinhamento : TextInput.AlignLeft
-            font.family: Tema.fTexto; font.pixelSize: c.tamanho
+            font: Tema.nome(c.tamanho)
             color: Tema.texto
             selectionColor: Tema.alfa(Tema.destaque, 0.5)
             selectedTextColor: Tema.texto

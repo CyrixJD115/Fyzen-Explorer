@@ -4,6 +4,7 @@ Item {
     id: m
     property string titulo: ""
     property string codigo: ""
+    property string legenda: ""     // the same in words, where labels are words
     property color cor: Tema.destaque
     property real largura: 520
     property bool aberto: false
@@ -78,7 +79,7 @@ Item {
         if (b && m.aberto) b.forceActiveFocus()
     }
 
-    Rectangle { anchors.fill: parent; color: Tema.escurecer; opacity: 0.72 }
+    Rectangle { anchors.fill: parent; color: Tema.escurecer; opacity: 0.72 - 0.16 * Tema.soft }
     MouseArea { anchors.fill: parent; onClicked: m.cancelado(); hoverEnabled: true; onWheel: (w) => w.accepted = true }
 
     Item {
@@ -92,7 +93,7 @@ Item {
         scale: Tema.full && Tema.reveal === "unfold" ? 0.9 + 0.1 * m.progress : 1
         transform: Translate {
             x: Tema.reveal === "sweep" ? -40 * (1 - m.progress) : 0
-            y: Tema.reveal === "scan" ? -38 * (1 - m.progress) : Tema.reveal === "unfold" ? 14 * (1 - m.progress) : 0
+            y: Tema.reveal === "scan" ? -38 * (1 - m.progress) : Tema.reveal === "unfold" ? 14 * (1 - m.progress) : Tema.full ? 12 * Tema.soft * (1 - m.progress) : 0
         }
         width: Math.min(m.largura, m.width - 48)
         height: col.implicitHeight + 40
@@ -132,8 +133,8 @@ Item {
         Keys.onEscapePressed: (e) => { if (m.aberto) { m.cancelado(); e.accepted = true } }
 
         DenFrame {
-            tone: m.cor
-            progress: Tema.full ? m.progress : 1
+            tone: m.cor; round: 22
+            progress: Tema.full && Tema.reveal !== "fade" ? m.progress : 1
             travel: Tema.reveal === "fade" ? 1 : m.progress
             centered: Tema.reveal === "unfold"
             vertical: Tema.reveal === "scan"
@@ -153,6 +154,7 @@ Item {
             x: 0; y: Tema.chanfroG + 6; width: Tema.marcador
             height: 40 * Math.max(0, Math.min(1, (caixa.traco - 0.55) / 0.45))
             color: m.cor
+            opacity: Tema.marks
         }
         Cantoneiras { visible: !Tema.desktop; cor: Tema.alfa(m.cor, 0.5); tamanho: 8; recuo: 5; opacity: caixa.superficie }
 
@@ -163,9 +165,10 @@ Item {
             width: parent.width - 48
             spacing: 14
             Row {
+                visible: Tema.caps || !!m.legenda
                 spacing: 10
-                Codigo { text: m.codigo; color: m.cor; anchors.verticalCenter: parent.verticalCenter }
-                Rectangle { width: 30; height: 1; color: Tema.alfa(m.cor, 0.5); anchors.verticalCenter: parent.verticalCenter }
+                Codigo { text: Tema.caps ? m.codigo : m.legenda; color: Tema.sign(m.cor); anchors.verticalCenter: parent.verticalCenter }
+                Rectangle { width: 30; height: 1; color: Tema.lit(m.cor, 0.5); opacity: Tema.marks; anchors.verticalCenter: parent.verticalCenter }
             }
             Text {
                 textFormat: Text.PlainText
@@ -173,15 +176,14 @@ Item {
                 width: parent.width
                 text: m.titulo
                 elide: Text.ElideMiddle
-                font.family: Tema.fTexto; font.pixelSize: 21; font.weight: Font.DemiBold
+                font: Tema.nome(21, { weight: Tema.fTexto === Tema.sans ? Font.Medium : Font.DemiBold })
                 color: Tema.texto
             }
             TextoGlitch {
                 visible: !m.tituloNatural
-                text: ((Tema.desktop && m.visible) || (m.aberto && caixa.traco >= 1)) ? m.titulo : ""
+                text: ((Tema.desktop && m.visible) || (m.aberto && caixa.traco >= 1)) ? Tema.dito(m.titulo) : ""
                 ocioso: false
-                font.family: Tema.fRotulo; font.pixelSize: 26; font.weight: Font.Bold
-                font.capitalization: Font.AllUppercase; font.letterSpacing: 1.5
+                font: Tema.titulo(26)
                 color: Tema.texto
             }
             Column { id: corpo; width: parent.width; spacing: 10 }

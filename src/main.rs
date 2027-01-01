@@ -11,6 +11,7 @@ mod qt;
 mod settings;
 #[cfg(any(windows, target_os = "macos"))]
 mod setup;
+mod style;
 mod sys;
 
 use qt::{cancelled, image_size, mime, partial};
@@ -53,6 +54,7 @@ fn local(method: &str, args: &Value) -> Result<Value, String> {
         "compactadores" => Ok(ops::compactadores()),
         "catalog" => Ok(settings::catalog().clone()),
         "theme" => Ok(settings::theme(args[0] == true)),
+        "styles" => Ok(style::names().clone()),
         "assignIcon" => settings::assign_icon(
             args[0].as_str().unwrap_or_default(),
             args[1].as_str().unwrap_or_default(),

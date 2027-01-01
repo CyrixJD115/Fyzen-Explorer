@@ -18,6 +18,6 @@ Item {
     transform: Translate { y: Tema.full ? (1 - d.opacity) * (d.acima ? 4 : -4) : 0 }
     onSobreChanged: { espera.pronto = false; if (sobre) espera.restart(); else espera.stop() }
     Timer { id: espera; property bool pronto: false; interval: 600; onTriggered: pronto = true }
-    Chanfro { anchors.fill: parent; corte: 5; preenchimento: Tema.elevado; borda: Tema.alfa(Tema.secundaria, 0.9) }
-    Text { textFormat: Text.PlainText; id: tx; anchors.centerIn: parent; text: d.texto; font.family: Tema.fTexto; font.pixelSize: 12; color: Tema.texto }
+    Chanfro { anchors.fill: parent; corte: 5; preenchimento: Tema.elevado; borda: Tema.lit(Tema.secundaria, 0.9) }
+    Text { textFormat: Text.PlainText; id: tx; anchors.centerIn: parent; text: d.texto; font: Tema.nome(12); color: Tema.texto }
 }

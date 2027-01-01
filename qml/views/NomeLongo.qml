@@ -7,9 +7,7 @@ Item {
     property string texto: ""
     property int linhas: 2
     property int tamanho: 12
-    property string familia: Tema.fTexto
-    property int peso: Font.Normal
-    property real espaco: 0
+    property font letra: Tema.nome(tamanho)
     property color cor: Tema.texto
     property int alinhamento: Text.AlignHCenter
     readonly property alias largura: linha.contentWidth
@@ -18,7 +16,7 @@ Item {
     property string mostrado: texto
     // Less than 1 while the file is being written on screen.
     property real parte: 1
-    implicitHeight: Math.ceil(tamanho * 1.35) * linhas
+    implicitHeight: Math.ceil(letra.pixelSize * 1.35) * linhas
     z: cheio.visible ? 10 : 0
 
     function ajustar() {
@@ -36,6 +34,7 @@ Item {
     onTextoChanged: ajustar()
     onWidthChanged: ajustar()
     onLinhasChanged: ajustar()
+    onLetraChanged: ajustar()
     Component.onCompleted: ajustar()
 
     Text {
@@ -44,7 +43,7 @@ Item {
         visible: false
         width: n.width
         wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-        font.family: n.familia; font.pixelSize: n.tamanho; font.weight: n.peso; font.letterSpacing: n.espaco
+        font: n.letra
     }
     Text {
         id: linha
@@ -53,7 +52,7 @@ Item {
         horizontalAlignment: n.alinhamento
         text: Ds.decifrar(n.mostrado, n.parte)
         wrapMode: Text.WrapAtWordBoundaryOrAnywhere; maximumLineCount: n.linhas; elide: Text.ElideRight
-        font.family: n.familia; font.pixelSize: n.tamanho; font.weight: n.peso; font.letterSpacing: n.espaco
+        font: n.letra
         color: n.cor
     }
     HoverHandler { id: hh }
@@ -64,7 +63,7 @@ Item {
         z: 100
         x: -8; y: -4
         width: n.width + 16; height: tc.implicitHeight + 12
-        Chanfro { anchors.fill: parent; corte: 6; preenchimento: Tema.alfa(Tema.fundo, 0.96); borda: Tema.destaque }
+        Chanfro { anchors.fill: parent; corte: 6; preenchimento: Tema.alfa(Tema.fundo, 0.96); borda: Tema.lit(Tema.destaque, 1) }
         Text {
             textFormat: Text.PlainText
             id: tc
@@ -72,7 +71,7 @@ Item {
             horizontalAlignment: n.alinhamento
             text: n.texto
             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-            font.family: n.familia; font.pixelSize: n.tamanho; font.weight: n.peso
+            font: n.letra
             color: Tema.texto
         }
     }

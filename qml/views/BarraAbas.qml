@@ -85,21 +85,21 @@ Item {
                     anchors.fill: parent
                     corte: 6
                     preenchimento: alvo.sobre ? Tema.alfa(Tema.destaque, 0.3) : a.ativa ? Tema.alfa(Tema.destaque, 0.14) : (ma.containsMouse ? Tema.hover : Tema.alfa(Tema.painel, 0.8))
-                    borda: a.ativa ? Tema.destaque : Tema.alfa(Tema.destaque, 0.35)
+                    borda: a.ativa ? Tema.lit(Tema.destaque, 1) : Tema.lit(Tema.destaque, 0.35)
                     Behavior on preenchimento { ColorAnimation { duration: Tema.rapido } }
                     Behavior on borda { ColorAnimation { duration: Tema.rapido } }
                 }
-                Rectangle { visible: a.ativa; x: 0; y: 6; width: 3; height: parent.height - 12; color: Tema.destaque }
-                Text { textFormat: Text.PlainText; x: 10; anchors.verticalCenter: parent.verticalCenter; text: "◆"; font.pixelSize: 8; color: a.ativa ? Tema.destaque : Tema.texto3 }
+                Rectangle { visible: a.ativa; opacity: Tema.marks; x: 0; y: 6; width: 3; height: parent.height - 12; color: Tema.destaque }
+                Text { textFormat: Text.PlainText; x: 10; anchors.verticalCenter: parent.verticalCenter; text: Tema.marks > 0.5 ? "◆" : "●"; font.pixelSize: 8; color: a.ativa ? Tema.destaque : Tema.texto3 }
                 Text {
                     textFormat: Text.PlainText
                     id: tit
                     x: 24; anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(implicitWidth, Math.max(0, a.width - 47))
                     readonly property var fonte: a.ativa && arquivos.dividido && arquivos.aba ? arquivos.aba : a.modelData
-                    text: fonte.titulo + (fonte.carregando && !fonte.atualizacao ? " …" : "")
+                    text: (fonte.titulo === "HOME" ? Tema.dito("HOME") : fonte.titulo) + (fonte.carregando && !fonte.atualizacao ? " …" : "")
                     elide: Text.ElideMiddle
-                    font.family: Tema.fTexto; font.pixelSize: 12
+                    font: Tema.nome(12)
                     color: a.ativa ? Tema.texto : Tema.texto2
                 }
                 MouseArea {
@@ -145,16 +145,17 @@ Item {
             width: 26; height: 26
             anchors.bottom: parent.bottom
             z: -1
-            Chanfro { anchors.fill: parent; corte: 5; preenchimento: mn.containsMouse ? Tema.hover : "transparent"; borda: Tema.alfa(Tema.destaque, 0.4) }
+            Chanfro { anchors.fill: parent; corte: 5; preenchimento: mn.containsMouse ? Tema.hover : "transparent"; borda: Tema.lit(Tema.destaque, 0.4) }
             Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: "+"; font.pixelSize: 15; color: Tema.destaque }
             MouseArea { id: mn; anchors.fill: parent; hoverEnabled: true; onClicked: arquivos.novaAba("") }
             DicaTexto { texto: Ds.t("aba.nova") + " · " + Ds.tecla((arquivos.atalhos || {}).novaAba); sobre: mn.containsMouse }
         }
     }
-    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Tema.alfa(Tema.destaque, 0.5) }
+    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Tema.lit(Tema.destaque, 0.5) }
     Rectangle {
         readonly property var current: rep.count > arquivos.abaAtual ? rep.itemAt(arquivos.abaAtual) : null
-        visible: Tema.desktop && !!current
+        visible: Tema.desktop && !!current && Tema.wire > 0
+        opacity: Math.min(1, Tema.wire)
         x: fila.x + (current ? current.x : 0)
         width: current ? current.width : 0; height: 2; y: b.height - 2
         color: Tema.destaque

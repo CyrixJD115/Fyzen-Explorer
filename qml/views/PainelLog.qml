@@ -19,6 +19,7 @@ Item {
 
     // New facts about the same thing replace the text without typing it again.
     property string _alvo: ""
+    onLinhasChanged: if (!escrita.running && _n > 0) _n = linhas.length
     onDadosChanged: {
         const alvo = dados && dados.alvo || ""
         if (alvo === "" || alvo !== _alvo) reescrever()
@@ -31,11 +32,13 @@ Item {
         escrita.stop()
         _quadro = 0
         const total = dados && dados.linhas ? dados.linhas.length : 0
-        if (Tema.subtle || Tema.reduzir || arquivos.movimento === "minimo") { _n = total; return }
+        if (Tema.subtle || Tema.reduzir || Tema.light < 0.4 || arquivos.movimento === "minimo") { _n = total; if (!Tema.reduzir) aparece.restart(); return }
         _n = 0
         if (total) escrita.start()
     }
     readonly property alias escritaT: escrita
+    // Where little is typed on screens, the facts simply come in.
+    NumberAnimation { id: aparece; target: col; property: "opacity"; from: 0; to: 1; duration: Tema.padrao; easing.type: Easing.OutCubic }
     Timer {
         id: escrita
         interval: Math.max(6, Tema.d(12)); repeat: true
@@ -55,16 +58,17 @@ Item {
     Row {
         id: cab
         spacing: 12
-        Rotulo { text: Ds.t("log.titulo"); tamanho: 14; color: Tema.destaque }
-        Codigo { anchors.verticalCenter: parent.verticalCenter; text: g.dados && g.dados.codigo ? "MODEL LINE " + g.dados.codigo.slice(2) : "MODEL LINE --"; tamanho: 9 }
+        Rotulo { text: Ds.t("log.titulo"); tamanho: 14; color: Tema.wire < 0.5 ? Tema.texto : Tema.destaque }
+        Codigo { visible: Tema.codes; anchors.verticalCenter: parent.verticalCenter; text: g.dados && g.dados.codigo ? "MODEL LINE " + g.dados.codigo.slice(2) : "MODEL LINE --"; tamanho: 9 }
     }
-    Rectangle { y: cab.height + 6; width: parent.width; height: 2; color: Tema.destaque }
+    Rectangle { y: cab.height + 6; width: parent.width; height: 1 + Math.min(1, Tema.wire); color: Tema.lit(Tema.destaque, 1) }
     Row {
         id: linhaScan
         anchors.right: parent.right
         y: cab.height + 11
         spacing: 6
-        visible: !g.compact && g.linhas.length > 0
+        visible: !g.compact && g.linhas.length > 0 && opacity > 0
+        opacity: enfeite.presenca
         Codigo {
             anchors.verticalCenter: parent.verticalCenter
             text: "SCAN " + String(Math.min(g._n, g.linhas.length)).padStart(2, "0") + "/" + String(g.linhas.length).padStart(2, "0")
@@ -84,7 +88,7 @@ Item {
     // and preview scroll together. Never let an icon escape a collapsed frame.
     Flickable {
         id: scroll
-        y: cab.height + (g.compact ? 12 : 32)
+        y: cab.height + (g.compact ? 12 : 32 - 14 * (1 - enfeite.presenca))
         width: g.width; height: Math.max(0, footer.y - y - (g.compact ? 0 : 8))
         clip: true
         // The Qt software Shape renderer can paint past a nested clip.
@@ -98,18 +102,18 @@ Item {
             id: col
             width: scroll.width - (Tema.desktop ? 12 : 0)
             spacing: 3
-            Codigo { visible: !g.compact; width: parent.width; tamanho: 8; text: "[ 0.000" + (g.dados && g.dados.codigo ? g.dados.codigo.slice(-3) : "000") + "] FYZEN.LINK: MOUNT " + (g.dados && g.dados.codigo ? g.dados.codigo : "--"); elide: Text.ElideRight }
-            Codigo { visible: !g.compact; width: parent.width; tamanho: 8; text: "[ 0.01" + (g._n % 10) + "88] DMA: ASSIGNED REGION " + (g.linhas.length * 1024) + " B"; elide: Text.ElideRight }
-            Item { visible: !g.compact; width: 1; height: 6 }
+            Codigo { visible: !g.compact && Tema.codes; mono: true; width: parent.width; tamanho: 8; text: "[ 0.000" + (g.dados && g.dados.codigo ? g.dados.codigo.slice(-3) : "000") + "] FYZEN.LINK: MOUNT " + (g.dados && g.dados.codigo ? g.dados.codigo : "--"); elide: Text.ElideRight }
+            Codigo { visible: !g.compact && Tema.codes; mono: true; width: parent.width; tamanho: 8; text: "[ 0.01" + (g._n % 10) + "88] DMA: ASSIGNED REGION " + (g.linhas.length * 1024) + " B"; elide: Text.ElideRight }
+            Item { visible: !g.compact && Tema.codes; width: 1; height: 6 }
             Text {
                 textFormat: Text.PlainText
                 visible: !g.dados && !g.carregando
-                text: Ds.t("log.vazio"); font.family: Tema.fMono; font.pixelSize: 12; color: Tema.texto3
+                text: Ds.t("log.vazio"); font: Tema.numero(12); color: Tema.texto3
             }
             Text {
                 textFormat: Text.PlainText
                 visible: g.carregando
-                text: Ds.t("log.carregando"); font.family: Tema.fMono; font.pixelSize: 12; color: Tema.secundaria
+                text: Ds.t("log.carregando"); font: Tema.numero(12); color: Tema.secundaria
             }
             Repeater {
                 model: g.linhas
@@ -130,14 +134,14 @@ Item {
                         PropertyAction { target: val; property: "opacity"; value: 1 }
                     }
                     width: col.width
-                    height: Math.max(rot.implicitHeight, val.implicitHeight) + 2
+                    height: Math.max(rot.implicitHeight, val.implicitHeight) + 2 + 4 * Tema.soft
                     visible: escrita || escrevendo
                     Text {
                         textFormat: Text.PlainText
                         id: rot
                         width: Math.min(150, col.width * 0.42)
-                        text: "> " + ln.modelData.rotulo + " " + ".".repeat(Math.max(2, 16 - ln.modelData.rotulo.length))
-                        font.family: Tema.fMono; font.pixelSize: 11
+                        text: Tema.caps ? "> " + ln.modelData.rotulo.toUpperCase() + " " + ".".repeat(Math.max(2, 16 - ln.modelData.rotulo.length)) : Tema.dito(ln.modelData.rotulo)
+                        font: Tema.numero(11)
                         color: Tema.texto3
                         elide: Text.ElideRight
                     }
@@ -147,7 +151,7 @@ Item {
                         x: rot.width + 4
                         width: col.width - x
                         text: ln.escrita ? ln.modelData.valor : (g.embaralhar(ln.modelData.valor) + "▌")
-                        font.family: ln.escrita ? Tema.fTexto : Tema.fMono; font.pixelSize: 12
+                        font: ln.escrita ? Tema.nome(12) : Tema.mono(12)
                         color: ln.escrita ? Tema.texto : Tema.secundaria
                         wrapMode: Text.WrapAnywhere
                     }
@@ -156,12 +160,12 @@ Item {
             Text {
                 textFormat: Text.PlainText
                 visible: g.extra !== "" && g._n >= g.linhas.length
-                text: "> " + g.extra; font.family: Tema.fMono; font.pixelSize: 11; color: Tema.secundaria
+                text: Tema.caps ? "> " + g.extra : Tema.dito(g.extra); font: Tema.numero(11); color: Tema.secundaria
             }
             Text {
                 textFormat: Text.PlainText
-                visible: !!g.dados && g._n >= g.linhas.length && g.linhas.length > 0
-                text: "DONE_"; font.family: Tema.fMono; font.pixelSize: 11; color: Tema.destaque
+                visible: Tema.codes && !!g.dados && g._n >= g.linhas.length && g.linhas.length > 0
+                text: "DONE_"; font: Tema.numero(11); color: Tema.destaque
             }
             Item { width: 1; height: 4; visible: meta.visible }
             Metadados {
@@ -197,7 +201,7 @@ Item {
             y: col.y + col.implicitHeight + 16
             width: col.width; height: Math.min(170, Math.max(96, scroll.height - y - 8))
             clip: true
-            Chanfro { anchors.fill: parent; corte: 8; preenchimento: Tema.alfa(Tema.fundo, 0.6); borda: Tema.alfa(Tema.destaque, 0.4) }
+            Chanfro { anchors.fill: parent; corte: 8; preenchimento: Tema.alfa(Tema.fundo, 0.6); borda: Tema.lit(Tema.destaque, 0.4) }
             Image {
                 id: mini
                 anchors.fill: parent; anchors.margins: 6
@@ -221,6 +225,7 @@ Item {
 
     }
     Rolagem { anchors.fill: scroll; alvo: scroll; passo: 96 }
-    Rectangle { id: footer; visible: !g.compact; y: g.compact ? g.height : rodLog.y - 8; width: parent.width; height: 2; color: Tema.destaque }
-    Codigo { id: rodLog; visible: !g.compact; anchors.bottom: parent.bottom; text: "TRK.TLCAS " + (g.dados && g.dados.codigo ? g.dados.codigo.slice(2) : "000000"); tamanho: 9; color: Tema.destaque }
+    Rectangle { id: footer; visible: !g.compact && opacity > 0; opacity: enfeite.presenca; y: g.compact ? g.height : g.height - (rodLog.height + 8) * enfeite.presenca; width: parent.width; height: 2; color: Tema.lit(Tema.destaque, 1) }
+    Enfeite { id: enfeite; de: 57 }
+    Codigo { id: rodLog; visible: !g.compact && opacity > 0; opacity: enfeite.presenca; anchors.bottom: parent.bottom; text: "TRK.TLCAS " + (g.dados && g.dados.codigo ? g.dados.codigo.slice(2) : "000000"); tamanho: 9; color: Tema.destaque }
 }

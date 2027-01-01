@@ -55,7 +55,7 @@ Modal {
         Column {
             width: parent.width - 74; spacing: 5; anchors.verticalCenter: parent.verticalCenter
             Text {
-                text: sheet.key; textFormat: Text.PlainText; font.family: Tema.fTexto; font.pixelSize: 15
+                text: sheet.key; textFormat: Text.PlainText; font: Tema.nome(15)
                 elide: Text.ElideMiddle; width: parent.width; color: Tema.texto
             }
             Leitura { width: parent.width; tamanho: 12; text: sheet.folder ? "Only this folder in Fyzen" : "All matching extensions in Fyzen" }
@@ -68,7 +68,7 @@ Modal {
             Rectangle {
                 id: tile
                 required property string modelData
-                width: 67; height: 55; radius: 5
+                width: 67; height: 55; radius: Tema.rounded(5, 10)
                 color: sheet.chosen === modelData ? Tema.selecao : hover.hovered ? Tema.hover : Tema.entrada
                 border.color: sheet.chosen === modelData ? Tema.destaque : activeFocus ? Tema.secundaria : Tema.linhaMarca
                 activeFocusOnTab: true
