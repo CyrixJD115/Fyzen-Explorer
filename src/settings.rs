@@ -345,7 +345,7 @@ mod tests {
             ("furarchy-navy", "#57D4FF"),
             ("furarchy-vortex", "#00E0F0"),
             ("furarchy-twilight", "#FFA6CC"),
-            (DEFAULT_THEME, "#7BF4DB"),
+            (DEFAULT_THEME, "#62F5D6"),
         ] {
             assert_eq!(palette_for(&tmp.path().join(name), name)["accent"], accent);
         }
