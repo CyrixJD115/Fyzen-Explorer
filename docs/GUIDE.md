@@ -90,8 +90,9 @@ folder is written on screen block by block while its name decodes, and the
 others make room for it. A deleted one breaks up where it stood before they
 close the gap. During a long copy or permanent deletion inside Fyzen, the item
 on screen is as complete as the operation: a folder at 60% is 60% there.
-Renamed files just move to their new place. Subtle motion and Hologram off
-use a short fade, and motion off shows the result at once.
+Renamed files just move to their new place. The more modern the look, the less
+there is of the blocks, until only a soft edge writes the file in. Subtle motion
+uses a short fade, and motion off shows the result at once.
 
 Right-click a file, folder or empty space and choose **Customize menu…**.
 Each has an independent layout. Use **F2** to rename an action, **Space** to
@@ -200,9 +201,18 @@ independent of the window.
 
 ## Appearance
 
-Open **Settings** in Fyzen or run `fyzen-explorer --settings`. Choose full,
-subtle or disabled motion and adjust the speed from 0.5× to 2×. Preview
-Unfold, Sweep, Scan or Fade with **Preview**. The same motion controls apply
+Open **Settings** in Fyzen or run `fyzen-explorer --settings`.
+
+**Look** goes from modern (0) to futuristic (100): round raised panels, a font to
+read and plain lines at one end, cut frames of light, codes and the fine grid at the
+other. Nine places have a name, and every one between is as good. The window changes
+while you drag. **Page Up** and **Page Down** go from name to name. In Mirai, Fyzen
+stands where the desktop does, with the parts that have a place of their own, until
+you move the slider here.
+
+Choose full, subtle or disabled motion and adjust the speed from 0.5× to 2×. The
+reveal goes with the look on **Auto**, or is always Unfold, Sweep, Scan or Fade. See
+it with **Preview**. The same motion controls apply
 to popups, view changes, pane transitions and the terminal. Drag a popup by
 its title and double-click the title to recenter it.
 
@@ -224,7 +234,7 @@ Pick a desktop icon theme such as Papirus-Dark. **Load theme folder…**
 uses an unpacked theme containing `index.theme` in place. **Rescan** finds
 new installations. **System** follows the desktop theme detected at launch.
 This changes only Fyzen. File and folder icons can independently keep their
-original colors or use the holographic palette. Thumbnails can use their
+original colors or those of the theme. Thumbnails can use their
 original colors, match the palette, or give way to icons.
 
 Right-click a folder or a file with an extension to assign a specific themed
@@ -255,8 +265,9 @@ runtime. The explorer reads Den’s configuration and tuner data directly. Chang
 Mirai, Furarchy, Aurora, Ember, Midnight, Navy, Synth and Twilight palettes.
 New profiles default to Mirai. The original `furarchy-vortex` ID selects Furarchy.
 The Mirai frame shader follows
-hologram, frame weight, brightness, glow, grid and reveal settings. Software
-rendering uses a simpler outlined frame. Motion settings and the Apps tuner
+`holoStyle` and its parts, frame weight and brackets, brightness, glow, grid and
+reveal settings. A profile that knows the hologram only as on or off stands at 100
+or 0. Software rendering draws the same shapes without the light. Motion settings and the Apps tuner
 control in-app motion, the standalone reveal and the level of detail.
 
 `--cyberkde` opens an independent window with the original frame design,

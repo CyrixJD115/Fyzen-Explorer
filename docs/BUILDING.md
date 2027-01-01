@@ -62,6 +62,25 @@ After a change to the emblem, run `packaging/macos/make-art.sh`,
 `packaging/windows/make-splash.sh` and `packaging/make-icons.py`. After a change to
 a shader in `assets/shaders`, run `packaging/make-shaders.sh`.
 
+## What comes from Mirai
+
+Fyzen works alone, so it has copies of what it shares with
+[Mirai](https://github.com/CyrixJD115/Mirai-Hypr). Take a newer one like this, with
+`MIRAI` as the folder of its checkout:
+
+```sh
+cp "$MIRAI/shell/core/style.json" assets/           # what each place from modern to futuristic looks like
+cp "$MIRAI"/shell/shaders/{holo,icon}.frag assets/shaders/
+packaging/make-shaders.sh                            # also for macOS and Windows
+```
+
+`src/style.rs` reads the table as `den_core::style` does, and has the same tests. If a
+number is new in the table, give it a place in `qml/components/Tema.qml`. Nothing in
+QML asks whether the hologram is on: it takes a number there, such as `Tema.soft` or
+`Tema.rounded(4, 9)`, and its letters by use, such as `Tema.nome(13)` for names and
+`Tema.numero(11)` for what stands in columns. `themes/mirai/colors.toml` there and
+`assets/themes/mirai/colors.toml` here are to be the same too.
+
 ## Testing
 
 `tests/ui.py` drives the real window on every system, in a home of its own. It is
@@ -73,6 +92,13 @@ cargo build --release
 python3 tests/ui.py
 python3 tests/pictures.py pictures   # look at what it draws
 ```
+
+On Linux `python3 tests/style.py pictures` opens a hidden KWin and photographs the
+views and dialogs at places from modern to futuristic, and checks that a change of the
+look leaves the view and the selection alone. `--scenes writing,racking` catches files
+while they are written and erased, `--set holoStyle=100 --set styleType=0` tries what
+Mirai may say, `--size 900x560` the smallest window.
+`QT_QUICK_BACKEND=software` draws without a graphics card.
 
 These are for Linux only.
 
