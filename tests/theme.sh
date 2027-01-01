@@ -57,7 +57,9 @@ echo '{"levels":{"Apps":100},"app_fps":120}' >"$tuner"
 cat > test.js <<'JS'
 const a = arquivos, w = janela, tab = a.aba
 const root = tab.caminho, path = root + "/selection.txt", original = w.color.toString()
-let step = 0, since = Date.now()
+let step = 0, since = Date.now(), view = null, between = false
+// A frame that is on screen, whose corners follow the scale.
+const frame = () => Array.from(w.painelAtivo.children).find(c => c.focusLight !== undefined)
 function check(ok, reason) { if (!ok) throw Error(reason) }
 function initialize() {
     check(root.endsWith("/theme-test"), "Unexpected test directory")
@@ -90,7 +92,11 @@ const checks = [
     ["paused", (p,f) => f.fps === 0 && f.duration === 0 && a.reduzir],
     ["bypass", (p,f) => f.fps === 75 && f.grid && !a.reduzir && f.duration === 320],
     ["return", (p,f) => p.nome === "FIRST LIGHT" && p.destaque === "#E3B147" && f.heavy && f.duration === 400],
-    ["rearmedConfig", (p,f) => f.line === 1.25 && f.fps === 55 && !a.reduzir],
+    ["rearmedConfig", (p,f) => f.line === 1.25 && f.fps === 55 && !a.reduzir && frame().radius === 0],
+    ["half", (p,f) => p.look.at === 50 && p.look.cut === 12 && p.look.fonts.main === "Space Grotesk" && f.on && f.style === "sweep" && frame().radius === 6],
+    ["part", (p,f) => p.look.at === 0 && p.look.cut > 13 && !p.look.caps && !f.on && f.style === "fade" && f.duration === 180 && Math.abs(frame().radius - 1.875) < 0.001],
+    ["older", p => p.look.at === 0 && p.look.radius === 24 && a.profile.holoStyle === 0 && a.theme.local.holoStyle === 0 && frame().radius === 18],
+    ["own", (p,f) => p.look.at === 88 && f.style === "scan" && a.profile.reveal === "scan"],
 ]
 function observe() {
     try {
@@ -101,12 +107,18 @@ function observe() {
             return
         }
         intact()
+        // The numbers glide, and the view that shows the files is never made again.
+        view = view || w.visao
+        check(w.visao === view, "The view was made again")
+        const r = frame().radius
+        if (r > 0 && r < 6) between = true
         const [label, ready] = checks[step]
         const p = a.paleta
         if (ready(p, p.frame)) {
             console.log("THEME_STEP_" + label)
             since = Date.now()
             if (++step === checks.length) {
+                check(between, "The look did not glide")
                 console.log("THEME_OK", step)
                 w.close()
                 return
@@ -163,7 +175,18 @@ atomic "$config" "$active"
 sleep .4
 echo '{"theme":"fyzen-explorer-test-a","appFps":55,"holoLine":1.25}' >"$config"
 observed rearmedConfig
+# From modern to futuristic: a place, a part with a place of its own, what an
+# older Fyzen wrote down, and a place and a reveal of Fyzen's own.
+atomic "$config" '{"theme":"fyzen-explorer-test-a","appFps":55,"hologram":true,"holoStyle":50,"holoReveal":"auto"}'
+observed half
+atomic "$config" '{"theme":"fyzen-explorer-test-a","appFps":55,"hologram":false,"holoStyle":0,"styleShape":75}'
+observed part
+mkdir -p "$den/fyzen-explorer"
+atomic "$den/fyzen-explorer/appearance.json" '{"hologram":false}'
+observed older
+atomic "$den/fyzen-explorer/appearance.json" '{"holoStyle":88,"reveal":"scan"}'
+observed own
 wait "$pid"
 pid=
-grep -Fq 'THEME_OK 12' log
+grep -Fq 'THEME_OK 16' log
 if grep -Eq 'qrc:|THEME_FAILED|Error:|roteiro:|panicked' log; then exit 1; fi

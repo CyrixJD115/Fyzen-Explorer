@@ -60,6 +60,18 @@ if (sheet.custom) {
     sheet.set("theme", "furarchy-ember")
     sheet.set("reveal", "sweep")
     check(a.paleta.frame.style === "sweep" && a.paleta.frame.speed === 0.5, "custom animation")
+    // The scale from modern to futuristic, with the keys and as it is kept.
+    const scale = (function find(item) {
+        if (item.minimumValue === 0 && item.maximumValue === 100) return item
+        for (const child of item.children) { const found = find(child); if (found) return found }
+    })(sheet)
+    check(scale.value === 100 && scale.near.name === "Futuristic" && scale.names.length === 9, "the scale begins where it stands")
+    scale.named(-1)
+    check(scale.value === 88 && a.profile.holoStyle === 88 && a.paleta.look.at === 88, "the next named place")
+    scale.put(25, true)
+    check(a.theme.local.holoStyle === 25 && a.paleta.look.fonts.main === "Space Grotesk" && a.paleta.frame.style === "sweep", "a place of its own")
+    sheet.set("holoStyle", null)
+    check(scale.value === 100 && a.theme.local.holoStyle === undefined, "back where it was")
     sheet.fechar()
     sample("close modal", () => sheet.progress, 0)
     run(() => command("explorer settings"))
